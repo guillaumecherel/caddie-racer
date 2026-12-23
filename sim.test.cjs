@@ -1,5 +1,5 @@
 const fs = require("fs"), assert = require("assert");
-const html = fs.readFileSync(__dirname + "/caddie-racer.html", "utf8");
+const html = fs.readFileSync(__dirname + "/index.html", "utf8");
 const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 new Function(scripts.join("\n")); // syntax
 const S = new Function(scripts[0] + ";return {TUNE,LEVELS,segmentsOf,newCart,step,bounce}")();

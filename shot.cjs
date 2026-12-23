@@ -1,6 +1,6 @@
 // Renders the title screen without a browser: node shot.cjs out.png
 const fs = require("fs"), zlib = require("zlib");
-const src = fs.existsSync("/tmp/title.js") && process.argv[3] ? fs.readFileSync("/tmp/title.js", "utf8") : fs.readFileSync(__dirname + "/caddie-racer.html", "utf8").match(/<script id="title">([\s\S]*?)<\/script>/)[1];
+const src = fs.existsSync("/tmp/title.js") && process.argv[3] ? fs.readFileSync("/tmp/title.js", "utf8") : fs.readFileSync(__dirname + "/index.html", "utf8").match(/<script id="title">([\s\S]*?)<\/script>/)[1];
 const Title = new Function(src + ";return Title")();
 function shot(w, h, o) {
   const px = new Uint8Array(w * h * 3); let n = 0;

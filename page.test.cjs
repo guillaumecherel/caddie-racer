@@ -1,6 +1,6 @@
 // Runs the whole page against a minimal fake DOM: title, START, then the game.
 const fs = require("fs"), assert = require("assert");
-const html = fs.readFileSync(__dirname + "/caddie-racer.html", "utf8");
+const html = fs.readFileSync(__dirname + "/index.html", "utf8");
 const src = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join("\n");
 const els = {}, on = {}; let raf;
 const ctx2d = () => new Proxy({}, { get: (o, k) => k in o ? o[k] : k === "createLinearGradient" ? () => ({ addColorStop() {} }) : () => {}, set: (o, k, v) => (o[k] = v, true) });

@@ -1,6 +1,6 @@
 // Every tutorial ghost finishes its level; a search bot finishes every level well within its time.
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/caddie-racer.html", "utf8").match(/<script id="sim">([\s\S]*?)<\/script>/)[1];
+const src = fs.readFileSync(__dirname + "/index.html", "utf8").match(/<script id="sim">([\s\S]*?)<\/script>/)[1];
 const S = new Function(src + ";return {TUNE,LEVELS,segmentsOf,newCart,step,collect,demoInput,leaves}")();
 const eighth = (a) => (Math.round(a / Math.PI * 4) + 8) % 8;
 const H = S.TUNE.step;

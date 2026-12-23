@@ -1,0 +1,1618 @@
+<!doctype html>
+<html lang="fr" class="titled">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#17323a">
+<title>Caddie Racer</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#17323a;color:#fff;
+  font:600 16px/1.35 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(6px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left));pointer-events:none}
+#hud b,#kmh{font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;gap:12px;min-height:44px}
+#clock{font-size:28px;min-width:64px}
+#clock.low{color:#ff8a78}
+#items{display:flex;align-items:center;gap:5px}
+#items svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#levels{display:flex;gap:6px;pointer-events:auto}
+#levels button{width:36px;height:36px;border:0;border-radius:9px;background:#ffffff1f;color:#fff;font:inherit;cursor:pointer}
+#levels .done{background:#1f7a4c}
+#levels [aria-current=true]{background:#fff;color:#17323a}
+#speed{margin-left:auto;font-size:14px}
+#kmh{font-size:20px}
+#hint{margin-top:4px;font-weight:500;font-size:14px;max-width:560px}
+.wide #hud{right:auto;width:var(--side);padding-right:0}
+.wide .row{flex-wrap:wrap}
+.wide #speed{margin-left:0}
+#end{position:fixed;inset:0;z-index:1;display:grid;place-items:center;padding:16px;background:#0b1a1f99}
+#end[hidden]{display:none}
+#card{background:#f4efe2;color:#17323a;border-radius:18px;padding:22px 24px;width:min(320px,100%);text-align:center}
+#card h2{font-size:24px;line-height:1.2}
+#card p{margin:8px 0 18px;font-weight:500}
+#card button{display:block;width:100%;height:50px;border:0;border-radius:12px;font:inherit;cursor:pointer;background:none;color:#17323a}
+#card #next{background:#e2382d;color:#fff;font-size:18px}
+button:focus-visible{outline:3px solid #f2b01e;outline-offset:2px}
+#bar{position:fixed;z-index:1;display:flex;gap:4px;right:calc(12px + env(safe-area-inset-right));top:calc(6px + env(safe-area-inset-top))}
+#bar button{height:44px;width:44px;display:grid;place-items:center;padding:0;border:0;border-radius:10px;background:#ffffff1f;color:#fff;font:inherit;cursor:pointer}
+#bar svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#bar [aria-pressed=true] .waves,#bar [aria-pressed=false] .cross{display:none}
+#tune[aria-pressed=true]{opacity:.6}
+#cross{position:fixed;display:none;pointer-events:none;bottom:calc(8px + env(safe-area-inset-bottom))}
+.touch #cross{display:grid}
+#cross{left:50%;transform:translateX(-50%);grid-template:repeat(3,50px)/repeat(3,50px);gap:4px}
+.wide #cross{left:auto;right:calc(24px + env(safe-area-inset-right));transform:none}
+#cross .key{display:grid;place-items:center;background:#ffffff2b;border-radius:10px}
+[data-k=upleft]{grid-area:1/1}[data-k=up]{grid-area:1/2}[data-k=upright]{grid-area:1/3}
+[data-k=left]{grid-area:2/1}[data-k=right]{grid-area:2/3}
+[data-k=downleft]{grid-area:3/1}[data-k=down]{grid-area:3/2}[data-k=downright]{grid-area:3/3}
+#cross .on{background:#e2382d}
+#title{position:fixed;inset:0;z-index:2}
+#title canvas{image-rendering:pixelated}
+#start{position:absolute;border:0;background:none;color:transparent;font-size:1px;cursor:pointer;visibility:hidden}
+#start.ready{visibility:visible}
+#start:focus-visible{outline:3px solid #fff;outline-offset:6px}
+.titled #bar{z-index:3;top:auto;bottom:calc(12px + env(safe-area-inset-bottom))}
+.titled #reset,.titled #home,.ending #reset,.ending #home,.ending #start,.ending #cross,html:not(.titled):not(.ending) #title{display:none}
+.titled #hud,.ending #hud{visibility:hidden}
+.ending #bar{z-index:3}
+#leave{position:absolute;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));width:56px;height:56px;margin-left:-28px;display:grid;place-items:center;border:0;border-radius:50%;background:#05061a80;cursor:pointer;visibility:hidden;opacity:0;transition:opacity 1s}
+#leave svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ending #leave.on{visibility:visible;opacity:1}
+.key svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="row"><b id="clock"></b><div id="items" aria-label="Articles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h3l3 11h10l3-8H6"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="16.5" cy="19.5" r="1.5"/></svg><b id="count"></b></div></div>
+  <div class="row"><div id="levels"></div><div id="speed"><b id="kmh">0</b> km/h</div></div>
+  <p id="hint"></p>
+</div>
+<div id="bar">
+  <button id="home" type="button" aria-label="Retour à l'accueil"><svg viewBox="0 0 24 24"><path d="M4 11.5L12 4l8 7.5M6.5 9.5V20h11V9.5M10 20v-5.5h4V20"/></svg></button>
+  <button id="tune" type="button" aria-label="Couper la musique" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/><path class="cross" d="M4 4l16 17"/></svg></button>
+  <button id="mute" type="button" aria-label="Couper le son" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+  <button id="reset" type="button" aria-label="Recommencer le niveau"><svg viewBox="0 0 24 24"><path d="M20 4v6h-6M19.5 10a8 8 0 1 0 .3 5"/></svg></button>
+</div>
+<div id="end" role="dialog" aria-labelledby="verdict" hidden><div id="card">
+  <h2 id="verdict"></h2><p id="detail"></p>
+  <button id="next" type="button"></button>
+</div></div>
+<div id="cross"><div class="key" data-k="right"><svg viewBox="0 0 24 24"><path transform="rotate(0 12 12)" d="M5 12h13M12.5 6.5L18 12l-5.5 5.5"/></svg></div><div class="key" data-k="downright"><svg viewBox="0 0 24 24"><path transform="rotate(45 12 12)" d="M5 12h13M12.5 6.5L18 12l-5.5 5.5"/></svg></div><div class="key" data-k="down"><svg viewBox="0 0 24 24"><path transform="rotate(90 12 12)" d="M5 12h13M12.5 6.5L18 12l-5.5 5.5"/></svg></div><div class="key" data-k="downleft"><svg viewBox="0 0 24 24"><path transform="rotate(135 12 12)" d="M5 12h13M12.5 6.5L18 12l-5.5 5.5"/></svg></div><div class="key" data-k="left"><svg viewBox="0 0 24 24"><path transform="rotate(180 12 12)" d="M5 12h13M12.5 6.5L18 12l-5.5 5.5"/></svg></div><div class="key" data-k="upleft"><svg viewBox="0 0 24 24"><path transform="rotate(225 12 12)" d="M5 12h13M12.5 6.5L18 12l-5.5 5.5"/></svg></div><div class="key" data-k="up"><svg viewBox="0 0 24 24"><path transform="rotate(270 12 12)" d="M5 12h13M12.5 6.5L18 12l-5.5 5.5"/></svg></div><div class="key" data-k="upright"><svg viewBox="0 0 24 24"><path transform="rotate(315 12 12)" d="M5 12h13M12.5 6.5L18 12l-5.5 5.5"/></svg></div></div>
+
+<div id="title"><canvas id="tc"></canvas><button id="start" type="button">Start</button><button id="leave" type="button" aria-label="Retour à l'accueil"><svg viewBox="0 0 24 24"><path d="M4 11.5L12 4l8 7.5M6.5 9.5V20h11V9.5M10 20v-5.5h4V20"/></svg></button></div>
+
+<script id="sim">
+/*
+==================== CADDIE RACER : CHOIX DE CONCEPTION, À LIRE AVANT DE MODIFIER ====================
+
+Ce jeu a été réglé par essais successifs avec son auteur, qui a joué chaque version. Ce journal dit ce qui a
+été retenu, ce qui a été essayé puis abandonné, et pourquoi. Ne reviens pas sur un point « abandonné » sans
+que l'auteur le demande. [auteur] = demandé ou validé par lui. [agent] = choix technique, plus libre.
+
+--- L'IDÉE
+Un caddie lourd, difficile à dévier une fois lancé. Les murs ne sont pas des obstacles mais LE moyen de tourner
+et d'accélérer. Référence de sensation : Celeste. On découvre la suite d'actions qui résout le niveau, les
+contrôles donnent une impression de précision, et une petite erreur de timing n'est pas punie. [auteur]
+
+--- LES CONTRÔLES, dans l'ordre des essais
+1. ABANDONNÉ : pivot libre façon Asteroids, le caddie repart du mur là où pointe son nez, boost selon l'angle.
+   Il fallait avoir l'angle exact au moment du choc ; trop délicat, impossible à corriger.
+2. ABANDONNÉ : la même chose avec une correction après le rebond (trajectoire qui suit le nez pendant 0,3 s),
+   pivot plus fin, flèche de prévision. Toujours trop délicat : l'angle libre était le vrai problème.
+3. RETENU : des pivots par huitième de tour. Avec des murs droits ou à 45°, chaque rebond a une issue exacte,
+   qu'on peut lire, retenir et enchaîner. C'est ce qui a rendu le jeu jouable.
+4. ABANDONNÉ : deux boutons « tourner à gauche / à droite » par rapport au caddie (les deux ensemble = pousser).
+   Au rebond, il fallait une rotation mentale en pleine action pour savoir lequel presser.
+5. RETENU : des directions ABSOLUES. « Droite » veut dire la droite de l'écran, toujours.
+6. ABANDONNÉ : un bouton séparé pour pousser. Maintenir une direction accélère, un appui bref oriente seulement.
+   Le jeu se joue d'un seul pouce.
+7. ABANDONNÉ : une croix à quatre directions où chaque appui tourne d'UN huitième de tour vers le côté pressé, au
+   rebond comme en roulant. Il fallait taper deux fois pour deux crans.
+8. RETENU : HUIT directions, et on part directement dans la direction tapée. Sur mobile, huit boutons distincts ;
+   au clavier, quatre flèches, deux à la fois pour une diagonale. [auteur]
+
+--- LE REBOND
+- Sans appui : rebond passif en miroir, le caddie ne pivote pas et perd de la vitesse. [auteur]
+- Appui au moment du choc : boost, et le caddie part EXACTEMENT dans la direction pressée. [auteur] Si elle va dans le
+  mur, il garde la ligne du rebond passif, avec le boost. [agent]
+- Le temps se fige brièvement (TUNE.freeze) puis le caddie part. Un autre appui pendant la pause change la direction
+  et relance la pause. [auteur] C'est aussi ce qui laisse le temps de presser la deuxième flèche d'une diagonale.
+- Au clavier, une flèche encore tenue d'avant le choc ne doit pas traîner le caddie le long du mur : voir turnOut. [agent]
+- ABANDONNÉ : courber la sortie en maintenant le bouton, au ralenti. Le ralenti donnait l'impression que le boost
+  partait en retard. Le boost doit être IMMÉDIAT : c'est pour cela qu'un appui un peu en avance amène le caddie
+  au mur tout de suite (jump) au lieu d'attendre le contact.
+- ABANDONNÉ : replacer le caddie sur sa ligne après un second appui tardif. La pause rend cela inutile : il n'a pas
+  encore quitté le mur. Il reste un seul rattrapage, pour un premier appui juste après le choc.
+- Quand un mur est imminent (wallSoon), un appui ne pivote plus, il sert au rebond. Sinon le nez tourne, la
+  coque change de forme et le choc est retardé. Le mur vert à l'écran montre exactement cette fenêtre. [agent]
+- Le boost est TEMPORAIRE et plafonné (boostTime, boostMax), pour éviter l'accélération à l'infini. [auteur]
+  La vitesse « à soi » et la vitesse « empruntée » (cart.boost) sont donc comptées séparément.
+
+--- LES NIVEAUX
+- Une tour, un centre commercial : un niveau = un étage. Entrée et sortie par escalator, but = atteindre la
+  sortie. Une flèche au sol montre le sens. Les escalators doivent rester petits et discrets. [auteur]
+- Un ou deux articles par étage. Ils remplissent le caddie à l'image et reviennent dans la fin, mais ne changent
+  RIEN au jeu : ni obligatoires, ni plus lourds. [auteur] (Avant, il fallait tout ramasser : abandonné.)
+- Les premiers étages enseignent par l'exemple, avec un fantôme qui montre les touches : accélérer, pivoter,
+  rebondir, corriger. Les derniers sont des enchaînements. [auteur]
+- Le chrono est resté, avec des temps larges ; il s'arrête pendant la pause du rebond. [agent]
+- Garde des murs à 0, 45 ou 90 degrés et les articles SUR les lignes de rebond, sinon la lecture se perd.
+  Évite les allées trop courtes : si un appui à peine tardif fait tout rater, corrige le niveau, pas le test.
+- Tous les étages sont accessibles sans verrou, pour essayer facilement. [agent]
+
+--- LE SON (tout est synthétisé, aucun fichier)
+- Roulement : doux et un peu rugueux, façon roulement à billes de skate, avec une « roue cassée » en retrait.
+  ABANDONNÉS : le claquement seul (fatigant), puis le souffle seul (trop lisse).
+- Rebond : un BRUIT, jamais une note. Métal aigu et sale plaqué contre un mur qui craque, craquements très
+  courts, dans l'impact. ABANDONNÉS : l'arpège qui monte (« Mario sous un bloc ») et le métal à partiels
+  accordés (trop harmonique, trop propre). sim.test.cjs vérifie qu'aucune fréquence ne domine.
+- Trois musiques distinctes, compositions originales : accueil (héroïque, façon Mega Man), jeu (façon jeu de
+  combat), fin (lente, nostalgique). La musique baisse un instant à chaque choc.
+
+--- L'ACCUEIL ET LA FIN
+- Accueil : la tour défile avec un son qui monte, culmine à l'arrivée au sommet, et la musique éclate. L'écran
+  « APPUIE » est nécessaire : sans une première action, les navigateurs interdisent le son. [agent]
+- Fin : 15 à 20 s, SANS texte sauf « FIN ». Tout passe par l'image et le son : la grandeur, et la solitude de
+  l'avoir vécue seul. ABANDONNÉS : les phrases à l'écran, l'immeuble en coupe pour montrer l'escalator, la
+  cabane sur le toit. On devine l'escalator au caddie qui émerge en diagonale ; seule la rampe dépasse. [auteur]
+- Les changements de plan tombent sur les mesures : si tu changes ENDING, change aussi ENDING_SONG.
+
+--- LA TECHNIQUE
+- Un seul fichier HTML, JavaScript pur et Canvas 2D, sans dépendance, sans build ni ressource externe. Il doit
+  rester léger, jouable sur mobile et portable : aucun appel à l'API de Pi, il tourne dans n'importe quel
+  navigateur. [auteur]
+- Quatre scripts : sim (règles, sans DOM, pas fixe de 1/120 s), sound, title (accueil et fin), puis la page.
+- Réglages dans TUNE, étages dans LEVELS, notes en clair dans RIFF, THEME, HEROIC, TITLE_SONG et ENDING_SONG.
+- Tests à côté du fichier, à lancer avec node : sim.test.cjs (règles, son), levels.test.cjs (les fantômes et un
+  joueur au timing imprécis finissent les étages), page.test.cjs (parcours complet). shot.cjs dessine
+  l'accueil en PNG, ou la fin avec END=1. Les images et le son n'ont pas été vérifiés dans un vrai navigateur
+  par l'agent : c'est l'auteur qui juge en jouant.
+======================================================================================================
+*/
+
+// ---------- Simulation: no DOM, no rendering. Units: px of the level, seconds, radians. ----------
+const TUNE = {
+  step: 1 / 120,
+  thrust: 430,        // push from standstill
+  heavyAt: 300,       // speed at which the push is half as effective
+  drag: 0.22,         // rolling friction (1/s)
+  notch: Math.PI / 4, // an eighth of a turn: the eight directions
+  spin: 32,           // how fast the cart swings to its new direction (the game already counts it as there)
+  side: 2.5,          // while pushing, how fast the wheels kill the sideways drift (1/s)
+  bounce: 0.75,       // share of the speed a plain, mirror-like bounce keeps
+  early: 0.2,         // a press this long before a wall takes the bounce at once, boosted...
+  late: 0.2,          // ...and so does one this long after a plain bounce
+  freeze: 0.18,       // a boosted bounce stops time this long; a press meanwhile changes the way out, and starts it over
+  settle: 0.1,        // the direction held must last this long to count without a press (letting go of two arrows takes a moment)
+  pushAfter: 0.12,    // held this long, a direction also pushes (at once when the cart already points there); shorter, it only turns the cart
+  catchUp: 28,        // how fast the drawing catches up when the cart jumps to the wall
+  boost: 280,         // speed gained by a press on the bounce
+  fullImpact: 180,    // softer impacts get a proportionally smaller boost
+  boostMax: 320,      // chained bounces never add up to more than this
+  boostTime: 0.9,     // seconds for a boost to fade to about a third
+  reach: 48,          // how close the cart must pass to grab an item
+};
+
+// walls: polygon, clockwise on screen (the floor is on the right-hand side of each edge).
+// shelves: solid boxes [x, y, w, h] on the floor, at least 70 thick.
+// entry, exit: escalators, { x, y } where they cross the wall, dir the way they run (in eighths of a turn, 0 = right).
+// items: [x, y, sprite], kept as souvenirs; reaching the exit is what counts.
+// demo: what the ghost cart plays until the player starts, [direction held, seconds].
+const LEVELS = [{
+  floor: "Boulangerie", time: 12, tiles: ["#f0e6d2", "#e6d8bd"],
+  hint: { kb: "Maintiens → pour rejoindre l'escalator de sortie.", touch: "Maintiens la flèche de droite pour rejoindre l'escalator de sortie." },
+  walls: [[0, 0], [800, 0], [800, 260], [0, 260]],
+  entry: { x: 0, y: 130, dir: 0 }, exit: { x: 800, y: 130, dir: 0 },
+  items: [[430, 130, "bread"]],
+  demo: [["", 0.7], ["right", 2.7], ["", 0.4]],
+}, {
+  floor: "Primeurs", time: 16, tiles: ["#e6ecd8", "#d8e2c4"],
+  hint: { kb: "Prends de l'élan vers la droite, puis maintiens ↑ : le caddie tourne et accélère vers le haut.", touch: "Prends de l'élan vers la droite, puis maintiens le haut : le caddie tourne et accélère." },
+  walls: [[580, 0], [800, 0], [800, 700], [0, 700], [0, 480], [580, 480]],
+  entry: { x: 0, y: 590, dir: 0 }, exit: { x: 700, y: 0, dir: 6 },
+  items: [[380, 590, "leek"], [700, 330, "apple"]],
+  demo: [["", 0.7], ["right", 1.5], ["", 0.5], ["up", 2.9], ["", 0.4]],
+}, {
+  floor: "Crèmerie", time: 14, tiles: ["#e9eef2", "#d9e2e9"],
+  hint: { kb: "Le caddie rebondit tout seul. Au choc, quand le mur devient vert, tape ←, là où il repart : c'est le boost.", touch: "Le caddie rebondit tout seul. Au choc, quand le mur devient vert, tape à gauche, là où il repart : c'est le boost." },
+  walls: [[0, 0], [500, 0], [800, 300], [800, 800], [0, 800]],
+  entry: { x: 670, y: 800, dir: 6 }, exit: { x: 0, y: 212, dir: 4 },
+  items: [[400, 212, "cheese"]],
+  demo: [["", 0.7], ["up", 1.3], ["", 0.75], ["left", 0.1], ["", 2.6]],
+}, {
+  floor: "Poissonnerie", time: 16, tiles: ["#dcebee", "#c9dfe4"],
+  hint: { kb: "Pars en diagonale en maintenant → et ↑. Au choc, tape ↓ : le caddie repart droit vers le bas.", touch: "Pars en diagonale, en haut à droite. Au choc, tape en bas : le caddie repart droit vers le bas." },
+  walls: [[0, 0], [800, 0], [800, 620], [0, 620]],
+  entry: { x: 0, y: 530, dir: 0 }, exit: { x: 602, y: 620, dir: 2 },
+  items: [[340, 290, "milk"], [602, 300, "fish"]],
+  demo: [["", 0.7], ["upright", 1.5], ["", 1.3], ["down", 0.1], ["", 1.9]],
+}, {
+  floor: "Jouets", time: 20, tiles: ["#f3e3e6", "#ead2d8"],
+  hint: { kb: "Contourne le grand rayon. À chaque choc, tape la direction de sortie pour garder ta vitesse.", touch: "Contourne le grand rayon. À chaque choc, tape la direction de sortie pour garder ta vitesse." },
+  walls: [[220, 0], [580, 0], [800, 220], [800, 800], [0, 800], [0, 220]],
+  shelves: [[270, 310, 260, 490]],
+  entry: { x: 670, y: 800, dir: 6 }, exit: { x: 131, y: 800, dir: 2 },
+  items: [[400, 136, "bear"], [131, 480, "duck"]],
+}, {
+  floor: "Jardinerie", time: 32, tiles: ["#e2e6d6", "#d2d8c0"],
+  hint: { kb: "Trouve l'enchaînement : à chaque choc, tape la direction où tu veux partir.", touch: "Trouve l'enchaînement : à chaque choc, tape la direction où tu veux partir." },
+  walls: [[0, 0], [700, 0], [800, 100], [800, 800], [150, 800], [0, 650]],
+  shelves: [[0, 230, 560, 70], [240, 500, 560, 70]],
+  entry: { x: 800, y: 685, dir: 4 }, exit: { x: 0, y: 112, dir: 4 },
+  items: [[420, 345, "cactus"], [400, 112, "banana"]],
+}];
+
+// The cart's hull: circles [forward, side, radius].
+const HULL = [[25, 9, 8], [25, -9, 8], [-25, 12, 8], [-25, -12, 8], [11, 0, 18], [-11, 0, 19]];
+
+function segmentsOf(level) {
+  const boxes = (level.shelves ?? []).map(([x, y, w, h]) => [[x, y], [x, y + h], [x + w, y + h], [x + w, y]]);
+  const segs = [level.walls, ...boxes].flatMap((poly, n) => poly.map(([x, y], i) => {
+    const [x2, y2] = poly[(i + 1) % poly.length];
+    const len = Math.hypot(x2 - x, y2 - y), tx = (x2 - x) / len, ty = (y2 - y) / len;
+    return { shelf: n > 0, x, y, x2, y2, len, tx, ty, nx: -ty, ny: tx };
+  }));
+  segs.exit = level.exit;
+  return segs;
+}
+
+// The cart starts at the foot of the entry escalator, facing the way it runs.
+const footOf = ({ x, y, dir }) => ({ x: x + Math.cos(dir * TUNE.notch) * 88, y: y + Math.sin(dir * TUNE.notch) * 88, a: dir * TUNE.notch });
+const newCart = (level) => {
+  const start = level.start ?? footOf(level.entry);
+  return { ...start, vx: 0, vy: 0, aim: start.a, boost: 0, hit: null, late: 0, tap: null, heldFor: 0, heldDir: null, heldSame: 0, frozen: 0, used: false, pushing: false, fromX: start.x, fromY: start.y, lagX: 0, lagY: 0 };
+};
+// On the steps of the exit?
+function onExit(exit, x, y) {
+  const c = Math.cos(exit.dir * TUNE.notch), s = Math.sin(exit.dir * TUNE.notch), along = (x - exit.x) * c + (y - exit.y) * s, across = (y - exit.y) * c - (x - exit.x) * s;
+  return along > -66 && Math.abs(across) < 58;
+}
+// Whether the last step, which may be a jump, brought the cart to the exit.
+function leaves(cart, exit) {
+  for (let k = 0; k <= 8; k++) if (onExit(exit, cart.fromX + (cart.x - cart.fromX) * k / 8, cart.fromY + (cart.y - cart.fromY) * k / 8)) return true;
+  return false;
+}
+
+// Takes the items within reach out of the list; returns them.
+function collect(cart, items) {
+  // Nearest point of the way covered by the last step, which may be a jump to a wall
+  const dx = cart.x - cart.fromX, dy = cart.y - cart.fromY, long = dx * dx + dy * dy;
+  const got = items.filter(([x, y]) => {
+    const t = long ? Math.max(0, Math.min(1, ((x - cart.fromX) * dx + (y - cart.fromY) * dy) / long)) : 1;
+    return Math.hypot(x - cart.fromX - dx * t, y - cart.fromY - dy * t) < TUNE.reach;
+  });
+  for (const item of got) items.splice(items.indexOf(item), 1);
+  return got;
+}
+function demoInput(demo, t) {
+  for (const [key, length] of demo) {
+    const held = DIRS[key] ?? null;
+    if (t < length) return { tap: t < TUNE.step ? held : null, held };
+    t -= length;
+  }
+  return null;
+}
+
+// Directions are counted in eighths of a turn: 0 = right, 2 = down, 4 = left, 6 = up of the screen.
+const DIRS = { right: 0, downright: 1, down: 2, downleft: 3, left: 4, upleft: 5, up: 6, upright: 7 };
+const eighth = (angle) => Math.round(angle / TUNE.notch);
+// Which way to turn, by one eighth, to get from one direction towards another: -1, 0 or 1; null when they are opposite.
+function towards(from, to) {
+  const gap = (((to - from) % 8) + 8) % 8;
+  return gap === 4 ? null : Math.sign(gap > 4 ? gap - 8 : gap);
+}
+// Deepest overlap of the cart with one wall, or null.
+function contact(cart, s) {
+  const c = Math.cos(cart.a), n = Math.sin(cart.a);
+  let best = null;
+  for (const [f, side, r] of HULL) {
+    const px = cart.x + c * f - n * side, py = cart.y + n * f + c * side;
+    const rx = px - s.x, ry = py - s.y, along = rx * s.tx + ry * s.ty;
+    let nx = s.nx, ny = s.ny, dist = rx * nx + ry * ny;
+    if (along < 0 || along > s.len) {
+      const ex = px - (along < 0 ? s.x : s.x2), ey = py - (along < 0 ? s.y : s.y2);
+      const d = Math.hypot(ex, ey);
+      if (!d || dist < 0) continue;
+      nx = ex / d; ny = ey / d; dist = d;
+    }
+    const depth = r - dist;
+    if (depth > 0 && depth < 60 && (!best || depth > best.depth)) best = { nx, ny, depth, x: px - nx * dist, y: py - ny * dist };
+  }
+  return best;
+}
+
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// Sends the cart along `dir` at `speed`, nose first.
+function sendTo(cart, dir, speed) {
+  cart.vx = Math.cos(dir) * speed; cart.vy = Math.sin(dir) * speed;
+  cart.aim = cart.a + wrap(dir - cart.a);
+}
+
+// A plain bounce: off like a ball, slower, still pointing where it pointed.
+function bounce(cart, hit) {
+  const vn = cart.vx * hit.nx + cart.vy * hit.ny, speed = Math.hypot(cart.vx, cart.vy);
+  if (vn >= 0) return null;
+  cart.vx -= vn * hit.nx; cart.vy -= vn * hit.ny;
+  if (-vn < 40) return null;                 // leaning on the wall: slides along it
+  cart.vx = (cart.vx - vn * hit.nx) * TUNE.bounce; cart.vy = (cart.vy - vn * hit.ny) * TUNE.bounce;
+  cart.late = TUNE.late;
+  cart.hit = { x: hit.x, y: hit.y, nx: hit.nx, ny: hit.ny, fromX: cart.x, fromY: cart.y, impact: -vn, speed, own: speed - cart.boost, boosted: false };
+  cart.boost *= TUNE.bounce;
+  if (cart.tap !== null) boostBounce(cart, cart.tap);
+  return cart.hit;
+}
+// The press that turns it into a boost: the speed it came with and more, straight out in the direction pressed.
+// `want`: { tap, held }, the key just pressed and what all the keys held make together.
+function boostBounce(cart, want) {
+  const { hit } = cart, came = hit.speed - hit.own;
+  cart.boost = Math.min(TUNE.boostMax, came + TUNE.boost * (0.4 + 0.6 * Math.min(1, hit.impact / TUNE.fullImpact)));
+  sendTo(cart, eighth(Math.atan2(cart.vy, cart.vx)) * TUNE.notch, hit.own + cart.boost);      // the mirror line, unless a better way is asked for
+  hit.boosted = cart.used = true; cart.late = 0; cart.tap = null; cart.heldFor = 0; cart.frozen = TUNE.freeze;
+  jump(cart, hit.fromX, hit.fromY);          // pressed just after the wall: back to it, every way out starts there
+  turnOut(cart, want);
+}
+function turnOut(cart, { tap, held }) {
+  const off = (dir) => Math.cos(dir * TUNE.notch) * cart.hit.nx + Math.sin(dir * TUNE.notch) * cart.hit.ny;   // 1 = straight off the wall, 0 = along it
+  // Two arrows make a diagonal; but if an arrow still held from before would drag the cart along the wall, the new one alone counts
+  const both = held ?? tap, dir = off(both) > 0.1 ? both : [tap, both].find((d) => off(d) > -0.01);
+  if (dir === undefined || (eighth(Math.atan2(cart.vy, cart.vx)) - dir) % 8 === 0) return;     // into the wall: the mirror line it is
+  sendTo(cart, dir * TUNE.notch, Math.hypot(cart.vx, cart.vy));
+  cart.frozen = TUNE.freeze;
+}
+// Moves the cart at once; its drawing follows within a few frames.
+function jump(cart, x, y) {
+  cart.lagX += cart.x - x; cart.lagY += cart.y - y;
+  cart.x = x; cart.y = y;
+}
+// Seconds until the cart hits a wall, if that is soon: from here on, a press is for the bounce and no longer pivots.
+function wallSoon(cart, segs) {
+  for (let t = 0; t <= TUNE.early; t += 1 / 60) {
+    const there = { ...cart, x: cart.x + cart.vx * t, y: cart.y + cart.vy * t };
+    if (segs.exit && onExit(segs.exit, there.x, there.y)) return null;
+    for (const s of segs) if (cart.vx * s.nx + cart.vy * s.ny < -40 && contact(there, s)) return t;
+  }
+  return null;
+}
+function face(cart, dir) { cart.aim = cart.a + wrap(dir * TUNE.notch - cart.a); }
+// What the eight directions do. A press sends the cart that way off a wall, or points it there otherwise.
+// Held, it also pushes. Returns the bounce when the press came just after it and boosts it.
+function steer(cart, { tap, held }, segs, dt) {
+  cart.late -= dt; cart.tap = null;
+  cart.heldSame = held === cart.heldDir ? cart.heldSame + dt : 0; cart.heldDir = held;
+  if (held === null) { cart.used = cart.pushing = false; }
+  if (tap !== null) {
+    const want = { tap, held };
+    cart.heldFor = 0; cart.used = false;
+    if (cart.frozen > 0) { cart.used = true; turnOut(cart, want); return null; }
+    if (cart.late > 0) { boostBounce(cart, want); return cart.hit; }
+    const soon = wallSoon(cart, segs);
+    if (soon !== null) { cart.tap = want; cart.used = true; jump(cart, cart.x + cart.vx * soon, cart.y + cart.vy * soon); return null; }
+    if ((eighth(cart.aim) - (held ?? tap)) % 8 === 0) cart.pushing = held !== null; else face(cart, held ?? tap);
+  } else if (held !== null) {
+    cart.heldFor += dt;
+    if (cart.heldFor > TUNE.pushAfter) cart.pushing = true;
+    if (!cart.used && cart.heldSame >= TUNE.settle) face(cart, held);     // a press spent on a bounce turns nothing more
+  }
+  return null;
+}
+
+// One fixed step. input: { tap: a direction just pressed or null, held: the direction held or null }.
+// Returns the bounces that happened, and the one a press just boosted.
+function step(cart, input, segs) {
+  const dt = TUNE.step;
+  const events = [];
+  cart.fromX = cart.x; cart.fromY = cart.y;
+  cart.lagX *= Math.exp(-TUNE.catchUp * dt); cart.lagY *= Math.exp(-TUNE.catchUp * dt);
+  const late = steer(cart, input, segs, dt);
+  if (late) events.push(late);
+  cart.a += (cart.aim - cart.a) * (1 - Math.exp(-TUNE.spin * dt));
+  if (cart.frozen > 0) {
+    cart.frozen -= dt;
+    for (const s of segs) { const hit = contact(cart, s); if (hit) { cart.x += hit.nx * hit.depth; cart.y += hit.ny * hit.depth; } }   // room for the turning nose
+    return events;
+  }
+  const push = cart.pushing * TUNE.thrust / (1 + Math.hypot(cart.vx, cart.vy) / TUNE.heavyAt);
+  const keep = Math.exp(-TUNE.drag * dt);
+  const ax = Math.cos(cart.aim), ay = Math.sin(cart.aim);
+  if (cart.pushing) {                        // the path settles on the line the cart points along
+    const drift = (cart.vy * ax - cart.vx * ay) * (1 - Math.exp(-TUNE.side * dt));
+    cart.vx += ay * drift; cart.vy -= ax * drift;
+  }
+  cart.vx = (cart.vx + ax * push * dt) * keep;
+  cart.vy = (cart.vy + ay * push * dt) * keep;
+  // The boost from bounces wears off: the cart comes back to the speed it was pushed to.
+  const speed = Math.hypot(cart.vx, cart.vy), fade = Math.min(speed, cart.boost) * (1 - Math.exp(-dt / TUNE.boostTime));
+  if (speed > 0) { cart.vx *= 1 - fade / speed; cart.vy *= 1 - fade / speed; }
+  cart.boost = Math.min(cart.boost, speed) - fade;
+  cart.x += cart.vx * dt; cart.y += cart.vy * dt;
+  for (const s of segs) {
+    const hit = contact(cart, s);
+    if (!hit) continue;
+    cart.x += hit.nx * hit.depth; cart.y += hit.ny * hit.depth;
+    const e = bounce(cart, hit);
+    if (e) events.push(e);
+  }
+  return events;
+}
+</script>
+
+<script id="sound">
+// ---------- Music: one looping tune. Each bar: chord | melody as note.length in sixteenths ("-" rests). ----------
+const RIFF = [
+  "E | E4.1 -.2 E4.1 -.2 G4.2 E4.1 -.1 A4.2 G4.2 E4.2",
+  "E | E4.1 -.2 E4.1 -.2 G4.2 E4.1 -.1 B4.2 A4.2 G4.2",
+  "C | C5.3 B4.3 G4.2 C5.3 D5.5",
+  "D | D5.3 C5.3 A4.2 D5.2 E5.2 F#5.4",
+];
+const THEME = [
+  "E | E5.3 E5.3 G5.2 A5.3 B5.5",
+  "C | G5.3 E5.3 C5.2 E5.8",
+  "D | F#5.3 F#5.3 A5.2 B5.3 D6.5",
+  "E | B5.10 -.2 B5.2 D6.2",
+  "E | E6.3 D6.3 B5.2 A5.3 B5.5",
+  "C | G5.3 A5.3 G5.2 E5.6 G5.2",
+  "D | A5.3 G5.3 F#5.2 D5.3 F#5.3 A5.2",
+  "B | B5.6 F#5.2 D#5.4 F#5.4",
+];
+const HEROIC = [
+  "C | E5.4 G5.4 C6.6 B5.2",
+  "D | A5.6 F#5.2 D5.4 A5.4",
+  "E | B5.6 G5.2 E5.4 B5.4",
+  "G | D6.6 B5.2 G5.4 D6.4",
+  "C | E6.6 D6.2 C6.4 G5.4",
+  "D | D6.6 C6.2 A5.4 F#5.4",
+  "B | B5.3 D#5.3 F#5.2 B5.3 D#6.3 F#6.2",
+  "B | B5.2 B5.2 -.2 B5.2 B5.1 B5.1 B5.1 B5.1 D#6.4",
+];
+const SONG = { bpm: 152, sections: [
+  { bars: RIFF }, { bars: THEME }, { bars: THEME, doubled: true }, { bars: HEROIC, soaring: true },
+] };
+
+const TITLE_SONG = { bpm: 176, sections: [
+  { charge: true, bars: [
+    "A | A4.2 A4.1 A4.1 C5.2 A4.2 D5.2 A4.2 E5.4",
+    "F | F4.2 F4.1 F4.1 A4.2 F4.2 C5.2 A4.2 F5.4",
+    "G | G4.2 G4.1 G4.1 B4.2 G4.2 D5.2 B4.2 G5.4",
+    "E | E5.2 E5.1 E5.1 G#5.4 B5.4 E6.4",
+  ] },
+  { charge: true, bars: [
+    "A | A5.6 E5.2 A5.4 B5.4",
+    "F | C6.6 B5.2 A5.4 F5.4",
+    "G | B5.6 G5.2 B5.4 D6.4",
+    "C | E6.6 D6.2 C6.4 G5.4",
+    "A | A5.3 B5.3 C6.2 E6.6 C6.2",
+    "F | D6.3 C6.3 A5.2 F5.6 A5.2",
+    "G | B5.3 C6.3 D6.2 G6.4 D6.4",
+    "E | E6.4 B5.2 G#5.2 E5.8",
+  ] },
+  { charge: true, soaring: true, bars: [
+    "F | C6.8 A5.4 C6.4",
+    "G | D6.8 B5.4 D6.4",
+    "E | E6.6 D6.2 B5.4 G5.4",
+    "A | C6.6 B5.2 A5.8",
+    "F | A5.4 C6.4 F6.8",
+    "G | E6.4 D6.4 B5.8",
+    "E | G#5.4 B5.4 E6.4 G#6.4",
+    "E | E6.2 E6.2 -.2 E6.2 E6.1 E6.1 E6.1 E6.1 B5.4",
+  ] },
+] };
+// The end, on the roof: slow, no drums, a horn far away
+const ENDING_SONG = { bpm: 96, once: true, sections: [
+  { dusk: true, bars: ["E | B4.6 E5.2 G5.8", "C | G5.4 E5.4 C5.8", "G | D5.6 G5.2 B5.8", "D | A5.4 F#5.4 D5.8"] },
+  { dusk: true, full: true, bars: ["E | B5.6 E6.2 D6.8", "C | C6.4 B5.4 G5.8"] },
+  { dusk: true, bars: ["G | D5.4 B4.4 G4.8", "G | G4.16"] },
+] };
+
+const NOTES = { C: 0, "C#": 1, D: 2, "D#": 3, E: 4, F: 5, "F#": 6, G: 7, "G#": 8, A: 9, "A#": 10, B: 11 };
+const pitchOf = (name) => 440 * 2 ** ((NOTES[name.slice(0, -1)] + 12 * (+name.slice(-1) + 1) - 69) / 12);
+
+// The song as a flat list of sixteenths: what each one starts.
+function compileSong(song) {
+  return song.sections.flatMap(({ bars, ...style }) => bars.flatMap((bar, b) => {
+    const [chord, melody] = bar.split(" | ");
+    const steps = Array.from({ length: 16 }, (_, i) => ({ i, root: pitchOf(chord + "2"), ...style, opens: b === 0 && i === 0, fill: b === bars.length - 1 && i >= 8 }));
+    let at = 0;
+    for (const token of melody.split(" ")) {
+      const [name, length] = token.split(".");
+      if (name !== "-") steps[at].note = { f: pitchOf(name), length: +length };
+      at += +length;
+    }
+    if (at !== 16) throw new Error("bar of " + at + " sixteenths: " + bar);
+    return steps;
+  }));
+}
+
+// ---------- Sound: effects synthesised on the fly, no audio files. ----------
+const Sound = (() => {
+  const VOLUME = 0.8;
+  let ctx = null, out, smash, hiss, crunch, metal, muted = false, lastHit = -1, lastGood = 0;
+  let rumble, rumbleGain, whirr, whirrGain, grit, gritGain, wobble, wobbleGain;
+  const MUSIC = 0.4, sixteenth = (song) => 60 / song.bpm / 4;
+  const songs = { title: TITLE_SONG, game: SONG, ending: ENDING_SONG, none: { bpm: 120, sections: [] } };
+  for (const song of Object.values(songs)) song.steps = compileSong(song);
+  let song = matchMedia("(prefers-reduced-motion: reduce)").matches ? songs.title : songs.none, lift = null, gust = null, music, thin, musicOn = true, position = 0, nextAt = 0;
+
+  function filter(type, frequency, q, to) {
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = frequency; f.Q.value = q;
+    f.connect(to);
+    return f;
+  }
+  function level(value, to) {
+    const n = ctx.createGain(); n.gain.value = value; n.connect(to);
+    return n;
+  }
+  function build() {
+    ctx = new (globalThis.AudioContext || globalThis.webkitAudioContext)();
+    const rate = ctx.sampleRate;
+    out = level(muted ? 0 : VOLUME, ctx.destination);
+    music = level(musicOn ? MUSIC : 0, out);
+    // The 25 % pulse wave of 8-bit consoles, for the lead
+    const cos = Float32Array.from({ length: 32 }, (_, n) => n ? 2 / (n * Math.PI) * Math.sin(n * Math.PI * 0.25) : 0);
+    thin = ctx.createPeriodicWave(cos, new Float32Array(32));
+    // Notes are booked a little ahead, on the audio clock: a slow frame never breaks the beat.
+    setInterval(playAhead, 40);
+    // Bounces go through saturation: dense and loud, never above full scale.
+    const drive = ctx.createWaveShaper();
+    drive.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh(3 * (i / 512 - 1)) / Math.tanh(3));
+    drive.connect(out);
+    smash = level(0.5, drive);
+    hiss = ctx.createBuffer(1, rate * 2, rate);
+    const h = hiss.getChannelData(0);
+    for (let i = 0; i < h.length; i++) h[i] = Math.random() * 2 - 1;
+    // The grain of the floor: about 110 tiny ticks a second at random moments and strengths, so no beat.
+    const grain = ctx.createBuffer(1, rate * 3, rate), d = grain.getChannelData(0), fade = Math.exp(-1 / (rate * 0.003));
+    for (let i = 0, e = 0; i < d.length; i++) {
+      e = Math.random() < 110 / rate ? Math.max(e, 0.35 + Math.random() * 0.65) : e * fade;
+      d[i] = e * (Math.random() * 2 - 1);
+    }
+    // The breaking wall: coarse 8-bit noise (1 bit, held samples).
+    crunch = ctx.createBuffer(1, rate, rate);
+    const c = crunch.getChannelData(0), hold = Math.round(rate / 6000);
+    for (let i = 0; i < c.length; i++) c[i] = i % hold ? c[i - 1] : Math.random() < 0.5 ? -1 : 1;
+    metal = ctx.createBuffer(1, Math.round(rate * 0.5), rate);
+    crashOfMetal(metal.getChannelData(0), rate);
+    // Rolling, like skate wheels: a soft rumble and the light whirr of the bearings,
+    // roughened by the grain, which goes by faster with speed.
+    rumbleGain = level(0, out); whirrGain = level(0, out);
+    rumble = filter("lowpass", 200, 0.5, rumbleGain); whirr = filter("bandpass", 1200, 2.5, whirrGain);
+    const wheels = ctx.createBufferSource(); wheels.buffer = hiss; wheels.loop = true;
+    wheels.connect(rumble); wheels.connect(whirr); wheels.start();
+    gritGain = level(0, out);
+    grit = ctx.createBufferSource(); grit.buffer = grain; grit.loop = true;
+    grit.connect(filter("bandpass", 850, 0.6, gritGain)); grit.start();
+    // The one bad wheel, well behind the rest: uneven, muffled clacks.
+    const hits = [1, 0.35, 0.6, 0.25, 0.85, 0.4, 0.5, 0.3], beat = Math.round(rate * 0.085);
+    const clacks = ctx.createBuffer(1, beat * hits.length, rate), k = clacks.getChannelData(0);
+    for (let i = 0; i < k.length; i++) k[i] = c[i % c.length] * hits[Math.floor(i / beat)] * Math.exp(-(i % beat) / (rate * 0.012));
+    wobbleGain = level(0, out);
+    wobble = ctx.createBufferSource(); wobble.buffer = clacks; wobble.loop = true;
+    wobble.connect(filter("lowpass", 2500, 0.5, wobbleGain)); wobble.start();
+  }
+  // A wire basket slammed on a wall: many unrelated high resonances, struck several times
+  // as the parts collide, torn up by noise. Dense enough that no pitch can be heard.
+  function crashOfMetal(data, rate) {
+    const strikes = [[0, 1], [0.013, 0.6], [0.031, 0.75], [0.058, 0.4], [0.094, 0.3], [0.15, 0.16]]
+      .map(([t, force]) => [Math.round(t * rate), force]);
+    for (let p = 0; p < 56; p++) {
+      const w = 2 * Math.PI * 2000 * Math.pow(4.5, Math.random()) / rate, phase = Math.random() * 7, turn = 2 * Math.cos(w);
+      const fade = Math.exp(-1 / (rate * (0.01 + Math.random() * 0.03)));
+      let a = Math.sin(phase), b = Math.sin(phase - w), e = 0, next = 0;
+      for (let i = 0; i < data.length; i++) {
+        if (next < strikes.length && i === strikes[next][0]) e += strikes[next++][1] * (0.3 + Math.random());
+        const s = turn * a - b; b = a; a = s;       // a sine, without calling Math.sin
+        data[i] += s * e; e *= fade;
+      }
+    }
+    let peak = 0;
+    for (let i = 0; i < data.length; i++) { data[i] *= 2.4 * Math.random() - 0.4; peak = Math.max(peak, Math.abs(data[i])); }
+    for (let i = 0; i < data.length; i++) data[i] /= peak;
+  }
+  function envelope(t, volume, length, to) {
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(volume, t); e.gain.exponentialRampToValueAtTime(0.001, t + length);
+    e.connect(to);
+    return e;
+  }
+  function tone(type, t, from, to, length, volume, bus = smash) {
+    const o = ctx.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + length);
+    o.connect(envelope(t, volume, length, bus)); o.start(t); o.stop(t + length);
+  }
+  function burst(buffer, t, type, from, to, length, volume, speed = 1, bus = smash) {
+    const f = filter(type, from, 0.7, envelope(t, volume, length, bus));
+    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + length);
+    const n = ctx.createBufferSource(); n.buffer = buffer; n.playbackRate.value = speed; n.connect(f);
+    n.start(t, buffer === metal ? 0 : Math.random() * 0.4); n.stop(t + length);
+  }
+  function note(wave, t, f, length, volume, vibrato = false, bus = music) {
+    const o = ctx.createOscillator(), e = ctx.createGain();
+    if (wave === thin) o.setPeriodicWave(thin); else o.type = wave;
+    o.frequency.setValueAtTime(f, t);
+    if (vibrato) for (let v = 0.18, up = 1; v < length; v += 0.045, up = -up) o.frequency.setValueAtTime(f * (1 + 0.007 * up), t + v);
+    e.gain.setValueAtTime(volume, t);
+    e.gain.exponentialRampToValueAtTime(volume * 0.55, t + length * 0.85); e.gain.linearRampToValueAtTime(0, t + length);
+    o.connect(e); e.connect(bus); o.start(t); o.stop(t + length);
+  }
+  function playStep(s, t) {
+    const { i, root } = s, S = sixteenth(song);
+    if (s.dusk) {
+      if (s.note) {
+        const { f, length } = s.note, held = length * S;
+        note("triangle", t, f, held, 0.42, length >= 6); note(thin, t + 3 * S, f, held * 0.8, 0.05); note("triangle", t + 6 * S, f, held * 0.6, 0.07);
+        if (s.full) note(thin, t, f / 2, held, 0.1);
+      }
+      if (i % 2 === 0) note(s.full ? "square" : "triangle", t, root * [2, 3, 4, 6, 5, 6, 4, 3][i / 2] * (i === 8 ? 0.8 : 1), S * 3, s.full ? 0.045 : 0.09);
+      if (i === 0) { note("triangle", t, root, 15 * S, 0.5); if (s.full) { tone("triangle", t, 90, 40, 0.5, 0.7, music); burst(hiss, t, "highpass", 3000, 5000, 1.6, 0.07, 1, music); } }
+      return;
+    }
+    if (s.note) {
+      const { f, length } = s.note, held = length * S * 0.92;
+      note(thin, t, f, held, 0.3, length >= 4);
+      note(thin, t + 3 * S, f, held, 0.08);                                  // echo
+      if (s.doubled || s.soaring || s.charge) note("square", t, f / 2, held, 0.09);
+    }
+    // Bass gallop, jumping an octave at the end of the bar
+    if (s.charge) { if (i % 2 === 0) note("square", t, i % 4 ? root * 2 : root, S * 1.5, 0.18); }      // octaves, straight ahead
+    else if (i % 4 !== 1) note("square", t, i >= 14 ? root * 2 : root, S * 0.85, 0.17);
+    // Chords: stabs on 3-3-2, or running arpeggios under the soaring part
+    if (s.charge) note(thin, t, root * [4, 6, 8, 6, 4, 6, 8, 12][i % 8], S * 0.7, s.soaring ? 0.07 : 0.05);
+    else if (s.soaring) note("square", t, root * [2, 3, 4, 3][i % 4], S * 0.8, 0.07);
+    else if ([0, 3, 6, 8, 11, 14].includes(i)) for (const m of [2, 3]) note("square", t, root * m, S * 1.6, 0.075);
+    // Drums
+    if ((s.charge ? [0, 4, 8, 10, 12] : s.soaring ? [0, 6, 8, 14] : [0, 3, 8, 11]).includes(i)) tone("triangle", t, 190, 42, 0.13, 0.9, music);
+    if (i === 4 || i === 12 || (s.fill && i !== 9 && i !== 11)) {
+      burst(crunch, t, "highpass", 1100, 700, 0.12, 0.42, 1, music);
+      tone("triangle", t, 260, 130, 0.07, 0.4, music);
+    }
+    if (i % 2 === 0) burst(hiss, t, "highpass", 7000, 7000, 0.035, 0.2, 1, music);
+    if (s.opens) burst(hiss, t, "highpass", 4000, 2500, 0.7, 0.4, 1, music);
+  }
+  function playAhead() {
+    if (ctx?.state !== "running" || !musicOn || !song.steps.length || (song.once && position >= song.steps.length)) return;
+    if (nextAt < ctx.currentTime) nextAt = ctx.currentTime + 0.05;
+    for (; nextAt < ctx.currentTime + 0.2; nextAt += sixteenth(song)) {
+      if (song.once && position >= song.steps.length) return;
+      playStep(song.steps[position++ % song.steps.length], nextAt);
+    }
+  }
+  return {
+    // Browsers only allow sound from a key press or a finished tap: call it from both.
+    unlock() {
+      try { if (!ctx) build(); if (ctx.state !== "running") ctx.resume().catch(() => {}); } catch { ctx = null; }
+    },
+    pause() { ctx?.suspend().catch(() => {}); },
+    mute(on) { muted = on; if (ctx) out.gain.setTargetAtTime(on ? 0 : VOLUME, ctx.currentTime, 0.01); },
+    play(name) { song = songs[name]; position = 0; nextAt = 0; },
+    pick(left) {                             // higher as the list gets shorter
+      if (ctx?.state !== "running") return;
+      const t = ctx.currentTime, f = 520 * 2 ** (Math.max(0, 7 - left) / 12);
+      tone("square", t, f, f, 0.05, 0.2); tone("square", t + 0.05, f * 1.26, f * 1.5, 0.1, 0.22);
+    },
+    turn() {
+      if (ctx?.state !== "running") return;
+      const t = ctx.currentTime;
+      tone("square", t, 340, 240, 0.035, 0.14); burst(hiss, t, "highpass", 3000, 2500, 0.02, 0.25);
+    },
+    tick() { if (ctx?.state === "running") tone("square", ctx.currentTime, 1100, 1050, 0.05, 0.16); },
+    end(won) {
+      if (ctx?.state !== "running") return;
+      const t = ctx.currentTime + 0.12;
+      (won ? [330, 415, 494, 659] : [392, 370, 349, 233]).forEach((f, i) =>
+        tone("square", t + i * (won ? 0.09 : 0.17), f, won ? f : f * 0.92, won ? (i === 3 ? 0.4 : 0.1) : 0.2, 0.24));
+    },
+    ready: () => ctx?.state === "running",
+    // The climb along the tower: everything goes up, faster and louder, for that many seconds. 0 cuts it short.
+    rise(seconds) {
+      if (ctx?.state !== "running") return;
+      const t = ctx.currentTime;
+      lift?.gain.setTargetAtTime(0, t, 0.02); lift = null;
+      if (!seconds) return;
+      const bus = lift = ctx.createGain(); bus.connect(music);
+      bus.gain.setValueAtTime(0.12, t); bus.gain.exponentialRampToValueAtTime(1.5, t + seconds - 0.12); bus.gain.linearRampToValueAtTime(0, t + seconds - 0.05);   // a breath before the blow
+      const scale = [0, 3, 5, 7, 10], end = seconds - 0.12;
+      for (let at = 0, n = 0; at < end; n++) {
+        const k = at / end, gap = 0.17 - 0.115 * k, f = 82.4 * 2 ** ((scale[n % 5] + 12 * (Math.floor(k * 3.2) + (n % 2))) / 12);
+        note(thin, t + at, f, gap * 0.9, 0.3, false, bus); note("square", t + at, f / 2, gap * 0.9, 0.14, false, bus);
+        burst(crunch, t + at, "highpass", 900 + 1500 * k, 700, Math.min(0.09, gap), 0.12 + 0.4 * k, 1, bus);
+        if (n % 4 === 0) tone("triangle", t + at, 170, 45, 0.14, 0.8, bus);
+        at += gap;
+      }
+      const sweep = ctx.createBufferSource(), f = filter("bandpass", 300, 1.5, bus); sweep.buffer = hiss; sweep.loop = true; sweep.connect(f);
+      f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(7000, t + end); sweep.start(t); sweep.stop(t + seconds);
+      const siren = ctx.createOscillator(), g = ctx.createGain(); siren.type = "sawtooth"; g.gain.value = 0.12; siren.connect(g); g.connect(bus);
+      siren.frequency.setValueAtTime(55, t); siren.frequency.exponentialRampToValueAtTime(660, t + end); siren.start(t); siren.stop(t + seconds);
+    },
+    // The wind on the roof, coming and going
+    wind(on) {
+      if (ctx?.state !== "running") return;
+      const t = ctx.currentTime;
+      if (!on) { gust?.level.gain.setTargetAtTime(0, t, 0.3); gust?.source.stop(t + 2); gust = null; return; }
+      const source = ctx.createBufferSource(), level = ctx.createGain(); source.buffer = hiss; source.loop = true; level.gain.value = 0; level.connect(out);
+      source.connect(filter("bandpass", 420, 0.8, level)); source.start();
+      for (let k = 0; k < 14; k++) level.gain.setTargetAtTime(k % 2 ? 0.05 : 0.13, t + k * 1.6, 0.9);
+      gust = { source, level };
+    },
+    chime(k) {
+      if (ctx?.state !== "running") return;
+      const f = 784 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][k % 10] / 12);
+      tone("triangle", ctx.currentTime, f, f, 0.7, 0.22); tone("sine", ctx.currentTime + 0.03, f * 2, f * 2, 0.4, 0.08);
+    },
+    // START: a siren climbing out of a crash
+    async start() {
+      await ctx?.resume().catch(() => {});    // the tap on START may be the one that allows sound
+      if (ctx?.state !== "running") return;
+      const t = ctx.currentTime;
+      for (let i = 0; i < 12; i++) tone("square", t + i * 0.055, 165 * 2 ** (i / 4), 175 * 2 ** (i / 4), 0.07, 0.22);
+      burst(hiss, t, "highpass", 900, 7000, 0.8, 0.25);
+      Sound.bounce(1, 400);
+    },
+    music(on) {
+      musicOn = on; position = 0;
+      if (ctx) { music.gain.cancelScheduledValues(ctx.currentTime); music.gain.setTargetAtTime(on ? MUSIC : 0, ctx.currentTime, 0.02); }
+    },
+    // Every frame: the wheels follow the speed, and make room for an impact.
+    move(speed) {
+      if (ctx?.state !== "running") return;
+      const t = ctx.currentTime, v = Math.min(1, speed / 700), room = t - lastHit < 0.15 ? 0.2 : 1;
+      rumbleGain.gain.setTargetAtTime(0.22 * Math.sqrt(v) * room, t, 0.06);
+      whirrGain.gain.setTargetAtTime(0.07 * v * room, t, 0.06);
+      gritGain.gain.setTargetAtTime(0.3 * Math.sqrt(v) * room, t, 0.06);
+      grit.playbackRate.setTargetAtTime(0.6 + 0.9 * v, t, 0.08);
+      wobbleGain.gain.setTargetAtTime(0.09 * Math.sqrt(v) * room, t, 0.06);
+      wobble.playbackRate.setTargetAtTime(0.45 + 1.5 * v, t, 0.08);
+      rumble.frequency.setTargetAtTime(160 + 440 * v, t, 0.08);
+      whirr.frequency.setTargetAtTime(1100 + 1700 * v, t, 0.08);
+    },
+    // d: 1 = boosted bounce, 0 = plain one.
+    bounce(d, impact) {
+      if (ctx?.state !== "running" || (d <= lastGood && ctx.currentTime - lastHit < 0.05)) return;
+      lastGood = d;
+      const t = lastHit = ctx.currentTime, good = Math.max(0, d);
+      if (musicOn) {                          // the music ducks under the impact
+        music.gain.cancelScheduledValues(t);
+        music.gain.setTargetAtTime(MUSIC * 0.35, t, 0.004); music.gain.setTargetAtTime(MUSIC, t + 0.1, 0.07);
+      }
+      const force = (0.5 + 0.5 * Math.min(1, impact / 350)) * (0.75 + 0.25 * good);
+      burst(hiss, t, "highpass", 2500, 1500, 0.03, 1.3 * force);             // the slap
+      tone("sine", t, 150, 38, 0.13, 1.1 * force);                           // the weight
+      burst(metal, t, "highpass", 1500, 900, 0.22 + 0.25 * good, 1.6 * force, 0.85 + 0.2 * good + Math.random() * 0.15); // the metal
+      burst(crunch, t, "lowpass", 2200 + 2600 * good, 300, 0.06 + 0.03 * good, 0.8 * force); // the wall giving way
+      // Cracks, all within the impact (under 0.1 s): the better the bounce, the more of them.
+      let at = t + 0.008;
+      for (let i = 0; i < Math.round(good * 7); i++) {
+        burst(crunch, at, "bandpass", 700 + Math.random() * 1800, 300, 0.012 + Math.random() * 0.01, 0.5 * force * (1 - i / 9));
+        at += 0.005 + Math.random() * 0.006;
+      }
+    },
+  };
+})();
+</script>
+
+<script id="title">
+// --- Items: 10 x 10 pixels each, one letter per colour
+const PAINT = { k: "#2b3438", w: "#ffffff", b: "#3f8fc4", r: "#e2382d", g: "#3b8f4a", y: "#f7c934", o: "#d98a35", t: "#f3c27c", l: "#c9d6dc", d: "#a8232c", n: "#8a5a34", p: "#f2a7a0" };
+const ART = {
+  milk: "...kkkk... ..klwwk... .klwwwwk.. .kwwwwwk.. .kbbbbbk.. .kbwwwbk.. .kbbbbbk.. .kwwwwwk.. .kwwwwwk.. .kkkkkkk..",
+  apple: ".....kg... ....kgg... .kkkkkkk.. krrrkrrrk. krwrrrrrk. krwrrrrdk. krrrrrrdk. .krrrrdk.. .krrrddk.. ..kkkkk...",
+  bread: "......kkk. .....kottk ....kotwok ...kottok. ..kotwok.. .kottok... kotwok.... kttok..... kook...... .kk.......",
+  cheese: ".......kk. .....kkyyk ...kkyyyyk .kkyyyyyyk kkkkkkkkkk kyyyyoyyyk kyooyyyyyk kyooyyyoyk kyyyyyyyyk kkkkkkkkkk",
+  fish: ".......... ...kkkk..k .kkbbbbkkb kbbblbbbbb kbkblblbbk kbbblbbbbb .kkbbbbkkb ...kkkk..k .......... ..........",
+  banana: ".......kk. ......kok. ......kyk. .....kyyk. .....kyyk. ....kyyyk. .kkkyyyk.. kyyyyyyk.. .kyyyyk... ..kkkk....",
+  leek: ".kk....kk. kggk..kggk kgggkkgggk .kgggggkk. ..kgggk... ..klgwk... ..klwwk... ..kwwwk... ..kwwwk... ...kkk....",
+  bear: ".kk....kk. knnkkkknnk knnnnnnnnk .knknnknk. .knnppnnk. .knpkkpnk. ..knnnnk.. .knnttnnk. .knnttnnk. ..kkkkkk..",
+  duck: "...kkkk... ..kyyyyk.. ..kykyyk.. kkkyyyyk.. kookyyyk.k .kkyyyykyk .kyyyoyyyk .kyyyyyyyk ..kyyyyyk. ...kkkkk..",
+  cactus: "....kk.... ...kgwk... kk.kggk... kgkkggk.kk kggkgwkkgk .kkgggkggk ...kggggk. ..kkkkkkk. ..koooook. ...kkkkk..",
+};
+const pixels = (kind, each) => ART[kind].split(" ").forEach((row, j) => [...row].forEach((p, i) => { if (p !== ".") each(PAINT[p], i, j); }));
+
+// ---------- Title screen: 8-bit scene made of plain rectangles on a small canvas. No DOM. ----------
+const TITLE = { pan: 4, slam: 4.2, ready: 4.6, leap: 0.8, shut: 1.05, open: 1.4 };   // seconds; the last three count from START
+const ENDING = { shots: [{ at: 0, zoom: 1 }, { at: 5, zoom: 0.62 }, { at: 10, zoom: 2.4 }], fin: 15, done: 17.5, glint: 0.7, glintEvery: 0.36 };   // seconds; cuts fall on the bars of the music
+const Title = (() => {
+  const SKY = ["#05061a", "#0a0b2a", "#141040", "#241452", "#3d1a63", "#5f2168", "#8a2c62", "#b8434f"];
+  const CHROME = ["#ffffff", "#d8f4ff", "#9fe0ff", "#4fb4f5", "#1f6fd0", "#8fd6ff", "#e6fbff"];
+  const FIRE = ["#fff9cf", "#ffe96b", "#ffc93c", "#ffa01f", "#ff6f1a", "#ee3f22", "#c21f2e"];
+  const FONT = {
+    A: "01110 10001 10001 11111 10001 10001 10001", C: "01111 10000 10000 10000 10000 10000 01111",
+    D: "11100 10010 10001 10001 10001 10010 11100", E: "11111 10000 10000 11110 10000 10000 11111",
+    I: "11111 00100 00100 00100 00100 00100 11111", R: "11110 10001 10001 11110 10100 10010 10001",
+    F: "11111 10000 10000 11110 10000 10000 10000", N: "10001 11001 10101 10101 10011 10001 10001",
+    P: "11110 10001 10001 11110 10000 10000 10000", U: "10001 10001 10001 10001 10001 10001 01110",
+    S: "01111 10000 10000 01110 00001 00001 11110", T: "11111 00100 00100 00100 00100 00100 00100",
+  };
+  const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  let c;
+  const rect = (color, x, y, w, h) => { c.fillStyle = color; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  function line(color, x0, y0, x1, y1, size = 1) {
+    const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+    for (let i = 0; i <= n; i++) rect(color, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, size, size);
+  }
+  function disc(color, x, y, r) {
+    for (let j = -r; j <= r; j++) { const half = Math.round(Math.sqrt(r * r - j * j)); rect(color, x - half, y + j, half * 2, 1); }
+  }
+  // One word; `colors` per row of the font, `lean` slants it.
+  function word(text, x, y, size, colors, lean = 0) {
+    [...text].forEach((letter, n) => FONT[letter].split(" ").forEach((row, j) => [...row].forEach((bit, i) => {
+      if (bit === "1") rect(colors[j % colors.length], x + (n * 6 + i) * size + (6 - j) * lean, y + j * size, size, size);
+    })));
+  }
+  function logo(text, x, y, size, colors) {
+    const lean = Math.max(1, Math.round(size / 3)), dark = ["#080720"], depth = ["#5b1238"];
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1], [-1, 1]]) word(text, x + dx, y + dy, size, dark, lean);
+    for (let k = size - 1; k > 0; k--) word(text, x + k, y + k, size, k === size - 1 ? dark : depth, lean);
+    word(text, x, y, size, colors, lean);
+  }
+
+  function layout(w, h) {
+    const size = Math.max(1, Math.min(6, Math.floor(w / 40), Math.floor(h / 45))), roof = Math.round(h * (h > w * 1.4 ? 0.64 : 0.7));
+    return { size, roof, logoY: Math.round(h * (h > w * 1.4 ? 0.11 : 0.06)),
+      button: { x: Math.round(w / 2 - 36), y: Math.round(roof + (h - roof) * 0.5 - 9), w: 72, h: 21 } };
+  }
+
+  // Where souvenir number k lies in the cart, seen from the side: a first row in the basket, a second heaped on it
+  const heap = (k) => k < 5 ? [6 + k * 5.8, 1 - (k % 2)] : [8 + (k - 5) * 5.4, -6 - ((k + 1) % 2)];
+  function cart(x, y, t, wind, souvenirs = null) {
+    // Scarf tied to the handle, torn by the wind
+    for (let i = 0; i < 30; i++) {
+      const wave = Math.sin(t * 9 - i * 0.42) * i * 0.13 * wind;
+      rect(i % 9 < 5 ? "#e8262f" : "#b3142c", x - 1 - i, y + 5 + wave + i * 0.08, 1, i > 21 ? 2 : 5 - i * 0.07);
+      if (i > 21) rect("#e8262f", x - 1 - i, y + 9 + wave * 1.3, 1, 2);
+    }
+    // Groceries
+    if (souvenirs) for (let k = souvenirs.length - 1; k >= 0; k--) pixels(souvenirs[k], (color, i, j) => rect(color, Math.round(x + heap(k)[0]) + i, Math.round(y + heap(k)[1]) + j, 1, 1));
+    else {
+    line("#e9f2d0", x + 15, y + 11, x + 13, y + 3, 3);
+    line("#3fae4e", x + 13, y + 3, x + 9, y - 6, 2); line("#2c8540", x + 14, y + 3, x + 15, y - 7, 2);
+    line("#8a4a1c", x + 21, y + 11, x + 27, y - 5, 5); line("#e6a24c", x + 21, y + 11, x + 27, y - 5, 3);
+    rect("#dfe9ff", x + 29, y + 3, 7, 10); rect("#3f8fe0", x + 29, y + 6, 7, 3);
+    }
+    // Basket
+    const left = (j) => 5 + 5 * j / 15, right = (j) => 38 - 2 * j / 15;
+    for (let j = 2; j < 15; j++) rect("#1c2350", x + left(j), y + 9 + j, right(j) - left(j), 1);
+    for (let j = 6; j < 15; j += 4) line("#7d8fc4", x + left(j), y + 9 + j, x + right(j), y + 9 + j);
+    for (let i = 1; i < 8; i++) line("#7d8fc4", x + 5 + i * 4.1, y + 10, x + 10 + i * 3.25, y + 24);
+    line("#f2f6ff", x + 5, y + 9, x + 38, y + 12, 2); line("#c4d2f5", x + 38, y + 12, x + 36, y + 24, 2);
+    line("#c4d2f5", x + 5, y + 9, x + 10, y + 24, 2); line("#c4d2f5", x + 10, y + 24, x + 36, y + 24, 2);
+    // Frame, wheels, handle
+    line("#9fb0dc", x + 10, y + 25, x + 8, y + 31, 2); line("#9fb0dc", x + 8, y + 31, x + 36, y + 31, 2); line("#9fb0dc", x + 5, y + 9, x + 1, y + 5, 2);
+    for (const wx of [11, 33]) { disc("#05061a", x + wx, y + 34, 3); rect("#c4d2f5", x + wx - 1, y + 34, 2, 1); }
+    rect("#ff3b3b", x - 3, y + 3, 7, 3); rect("#ff9a8a", x - 3, y + 3, 7, 1);
+  }
+
+  // t: seconds since the screen appeared; go: seconds since START, or null; calm: no flashes.
+  function draw(ctx, w, h, { t, go = null, calm = false, hot = false, waiting = null }) {
+    c = ctx; c.clearRect(0, 0, w, h);
+    const bars = (from, to) => { for (let y = 0; y < h; y += 12) rect("#05061a", 0, y + from * 12, w, Math.ceil((to - from) * 12)); };
+    if (go !== null && go >= TITLE.shut) return bars(0, 1 - clamp((go - TITLE.shut) / (TITLE.open - TITLE.shut)));
+
+    const { size, roof, logoY, button } = layout(w, h), mid = Math.round(w / 2);
+    const k = clamp(t / TITLE.pan), pan = (1 - k * k * (3 - 2 * k)) ** 1.3, far = -pan * h * 0.35, near = -pan * h * 2.2;
+    // Sky, moon
+    const band = h * 0.9 / SKY.length;
+    SKY.forEach((color, i) => {
+      const y = Math.round(i * band + far);
+      rect(color, 0, i ? y : 0, w, h);
+      if (i) { rect(SKY[i - 1], 0, y + 1, w, 1); rect(SKY[i - 1], 0, y + 4, w, 1); }
+    });
+    for (let i = 0; i < 70; i++) if (hash(i, Math.floor(t * 2 + i)) > 0.12) rect(i % 5 ? "#8f9be0" : "#ffffff", hash(i, 1) * w, hash(i, 2) * h * 0.55 + far, 1, 1);
+    const moonR = Math.round(Math.min(w * 0.25, h * 0.2)), moonY = Math.round(roof - 24 + far);
+    disc("#7a2f6e", mid, moonY, moonR + 4); disc("#ffdf9e", mid, moonY, moonR);
+    for (const [x, y, r] of [[-0.45, -0.35, 0.18], [0.4, -0.5, 0.12], [0.55, 0.1, 0.2], [-0.1, -0.72, 0.09]]) disc("#efbd7c", mid + x * moonR, moonY + Math.round(y * moonR), Math.round(r * moonR));
+    // Clouds and wind
+    for (let i = 0; i < 9; i++) {
+      const len = 30 + hash(i, 5) * 50, x = w - ((hash(i, 6) * (w + 90) + t * (4 + i)) % (w + 90)), y = h * (0.3 + 0.045 * i) + far;
+      rect("#3d1a63", x, y, len, 2); rect("#3d1a63", x + 8, y - 2, len * 0.5, 2); rect("#5f2168", x + 4, y + 2, len * 0.8, 1);
+    }
+    // Lightning
+    const storm = t % 6.5;
+    if (!calm && t > 5 && storm < 0.28) {
+      rect(`rgba(200,205,255,${0.35 * (1 - storm / 0.28)})`, 0, 0, w, h);
+      let x = w * (0.1 + 0.8 * Math.round(hash(Math.floor(t / 6.5), 3))), y = 0;
+      for (let k = 0; y < roof; k++) { const nx = x + (hash(k, Math.floor(t / 6.5)) - 0.5) * 22, ny = y + 8 + hash(k, 9) * 10; line("#f4f3ff", x, y, nx, ny, 2); x = nx; y = ny; }
+    }
+    // Distant city
+    for (let i = 0, x = -4; x < w; i++) {
+      const bw = 10 + Math.floor(hash(i, 11) * 14), top = Math.round(h * (0.74 - hash(i, 12) * 0.2) + far * 1.6);
+      rect("#150f3a", x, top, bw, h * 2); if (i % 3 === 0) rect("#150f3a", x + bw / 2, top - 7, 1, 7);
+      for (let y = top + 4; y < h; y += 6) for (let k = x + 2; k < x + bw - 2; k += 4) if (hash(k, y - top + i) > 0.72) rect("#7d4a6b", k, y, 1, 2);
+      x += bw + 1;
+    }
+    // The tower
+    const bw = Math.round(Math.min(w * 0.74, 170)), bx = mid - Math.round(bw / 2), top = roof + near;
+    rect("#0b0b24", bx, top, bw, h - top + 1); rect("#1b1d49", bx, top, 3, h - top + 1); rect("#2a2d66", bx + bw - 2, top, 2, h - top + 1);
+    const cols = Math.floor((bw - 12) / 11), wx0 = mid - Math.round((cols * 11 - 5) / 2);
+    for (let r = Math.max(0, Math.floor((-top - 12) / 12)); top + 12 + r * 12 < h; r++) for (let k = 0; k < cols; k++) {
+      const x = wx0 + k * 11, y = top + 12 + r * 12, v = hash(k, r + 40);
+      if (pan === 0 && x + 6 > button.x - 3 && x < button.x + button.w + 3 && y + 7 > button.y - 3 && y < button.y + button.h + 3) continue;
+      const lit = v > 0.6 && !(v > 0.95 && hash(r, Math.floor(t * 8)) > 0.5);
+      rect(lit ? "#ffcf5e" : "#17183d", x, y, 6, 7); if (lit) rect("#fff2b8", x, y, 6, 2);
+    }
+    rect("#3b3f86", bx - 5, top, bw + 10, 6); rect("#a9b8ff", bx - 5, top, bw + 10, 1); rect("#14153a", bx - 5, top + 6, bw + 10, 2);
+    if (waiting !== null) {                    // browsers keep the sound off until a first press: ask for it
+      const x = mid - 35, y = Math.round(h * 0.5) - 7;
+      rect("#05061a", x - 8, y - 8, 86, 30);
+      if (waiting % 1 < 0.65) word("APPUIE", x, y, 2, ["#ffffff"]);
+      return;
+    }
+    // The hero
+    let hx = mid - 19, hy = top - 37;
+    if (go !== null) {
+      const back = Math.min(go, 0.15) / 0.15, run = Math.max(0, go - 0.15);
+      hx += -6 * back + 520 * run * run; hy += run ? -70 * run + 150 * run * run : 0;
+      if (run) for (let i = 0; i < 14; i++) rect(i % 2 ? "#ffd23c" : "#ff6f1a", hx - hash(i, Math.floor(go * 30)) * 60, hy + 12 + i * 1.8, 10 + i, 1);
+    }
+    cart(hx, hy, t, 1);
+    for (let i = 0; i < 7; i++) rect("#c9c4ff", w - ((hash(i, 21) * w + t * (170 + i * 25)) % (w + 40)), h * (0.36 + 0.05 * i) + hash(i, 22) * 6, 8 + i * 2, 1);
+    // Logo: the two words slam together
+    const since = t - TITLE.pan;
+    if (since >= 0) {
+      const off = calm ? 0 : Math.round((1 - clamp(since / (TITLE.slam - TITLE.pan))) * w * 1.1), hit = t - TITLE.slam;
+      const shake = !calm && hit > 0 && hit < 0.25 ? (Math.floor(hit * 40) % 2 ? 2 : -2) : 0, lean = Math.max(1, Math.round(size / 3)) * 3;
+      const y = logoY + shake, racer = mid - 14.5 * size - lean + size;
+      logo("CADDIE", Math.round(mid - 17.5 * size - lean) - off, y, size, CHROME);
+      logo("RACER", Math.round(racer) + off, y + size * 8 + 2, size, FIRE);
+      for (let i = 0; i < 3; i++) rect(FIRE[i * 2 + 1], racer - size * (3.6 - i * 0.7) + off, y + size * (9.6 + i * 1.9) + 2, size * (2.6 - i * 0.5), Math.max(1, size - 2));
+      if (!calm && hit > 0 && hit < 0.3) rect(`rgba(255,255,255,${0.75 * (1 - hit / 0.3)})`, 0, 0, w, h);
+    }
+    if (t >= TITLE.ready) {
+      const { x, y, w: bwid, h: bhei } = button, lit = hot || go !== null;
+      rect("#05061a", x - 2, y - 2, bwid + 4, bhei + 5); rect("#7a1420", x, y, bwid, bhei + 1); rect(lit ? "#ff5a4a" : "#e2382d", x, y, bwid, bhei - 2); rect("#ff9a8a", x, y, bwid, 1);
+      if (go !== null ? Math.floor(go * 16) % 2 : calm || t % 1 < 0.7) { word("START", x + 8, y + 3, 2, ["#7a1420"]); word("START", x + 7, y + 2, 2, ["#ffffff"]); }
+    }
+    if (go !== null && go > TITLE.leap) bars(0, clamp((go - TITLE.leap) / (TITLE.shut - TITLE.leap - 0.05)));
+  }
+  // ----- The end: the same roof, one night later. Three shots, then day comes.
+  const DAWN = ["#223166", "#3d4684", "#66589b", "#9a6ba3", "#d0819b", "#f09c86", "#ffc083", "#ffe2a6"];
+  const blend = (a, b, k) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
+  function shotAt(t) { let n = 0; while (n + 1 < ENDING.shots.length && t >= ENDING.shots[n + 1].at) n++; return n; }
+
+  function ending(ctx, w, h, { t, souvenirs }) {
+    c = ctx; c.clearRect(0, 0, w, h);
+    const n = shotAt(t), since = t - ENDING.shots[n].at, wide = n === 2, close = n === 1, mid = Math.round(w / 2);
+    const day = wide ? clamp(0.2 + since / 7.5) : close ? 0.18 : 0.05, ease = (v) => 1 - (1 - clamp(v)) ** 3;
+    const roof = Math.round(h * (wide ? 0.62 : close ? 0.74 : 0.66) + (wide ? ease(since / 7) * h * 0.06 : 0));
+    const band = h * 0.92 / SKY.length;
+    SKY.forEach((night, i) => {
+      const color = blend(night, DAWN[i], day), y = Math.round(i * band);
+      rect(color, 0, y, w, h);
+      if (i) { const above = blend(SKY[i - 1], DAWN[i - 1], day); rect(above, 0, y + 1, w, 1); rect(above, 0, y + 4, w, 1); }
+    });
+    for (let i = 0; i < (wide ? 220 : 60); i++) if (hash(i, Math.floor(t + i)) > 0.1) rect(`rgba(255,255,255,${(i % 4 ? 0.5 : 0.95) * clamp(1.15 - day * 1.2)})`, hash(i, 1) * w, hash(i, 2) * h * 0.6, 1, 1);
+    if (wide) {                                // the sun comes up behind the tower
+      const r = Math.round(w * 0.13), y = Math.round(h * 0.93 - ease(since / 8) * h * 0.21);
+      for (const [k, a] of [[2.6, 0.07], [1.9, 0.1], [1.35, 0.16]]) disc(`rgba(255,226,150,${a * day})`, mid, y, Math.round(r * k));
+      disc("#fff3c4", mid, y, r);
+    } else {
+      const r = Math.round(w * (close ? 0.4 : 0.27)), x = mid + (close ? 8 : 16), y = roof - (close ? 24 : 30);
+      disc("#7a2f6e", x, y, r + 4); disc("#ffdf9e", x, y, r);
+      for (const [a, b, s] of [[-0.45, -0.35, 0.18], [0.4, -0.5, 0.12], [0.55, 0.1, 0.2], [-0.1, -0.72, 0.09]]) disc("#efbd7c", x + a * r, y + Math.round(b * r), Math.round(s * r));
+    }
+    for (let i = 0; i < 9; i++) {
+      const len = 30 + hash(i, 5) * 60, x = w - ((hash(i, 6) * (w + 100) + t * (2 + i * 0.6)) % (w + 100)), y = h * (0.26 + 0.05 * i);
+      rect(blend("#3d1a63", "#ffd2a0", day * 0.8), x, y, len, 2); rect(blend("#3d1a63", "#ffb48c", day * 0.8), x + 8, y - 2, len * 0.5, 2);
+    }
+    // The city, far below: two rows of it in the wide shot, its lights going out with the day
+    if (!close) for (const row of wide ? [0, 1] : [1]) for (let i = 0, x = -4; x < w; i++) {
+      const bw = 9 + Math.floor(hash(i, 11 + row) * 14), top = Math.round(h * (wide ? 0.83 + row * 0.06 : 0.8) - hash(i, 12 + row) * h * 0.09);
+      rect(row ? blend("#150f3a", "#4a3564", day) : blend("#241452", "#8a5c86", day), x, top, bw, h);
+      if (row) for (let y = top + 4; y < h; y += 6) for (let k = x + 2; k < x + bw - 2; k += 4) if (hash(k, y - top + i) > 0.7 + day * 0.28) rect("#ffcf7a", k, y, 1, 2);
+      x += bw + 1;
+    }
+    // An escalator we never see carries the cart up, diagonally, from behind the edge of the roof; it rolls out and stops
+    const rise = Math.max(0, 50 - since * 20), out = ease((since - 2.5) / 2.2) * 26;
+    const cx = close ? mid - 18 : n === 0 ? mid - 24 - rise + out : mid + 2, cy = roof - 37 + (n === 0 ? rise : 0);
+    cart(cx, cy, close ? t * 0.6 : t * 0.8, 0.8, souvenirs);
+    // The tower and its roof
+    const bw = close ? w + 20 : Math.min(Math.round(w * 0.92), 150), bx = mid - Math.round(bw / 2);
+    rect(blend("#0b0b24", "#35274f", day), bx, roof, bw, h); rect(blend("#2a2d66", "#c98a86", day), bx + bw - 2, roof, 2, h);
+    const cols = Math.floor((bw - 12) / 11), wx = mid - Math.round((cols * 11 - 5) / 2);
+    for (let r = 0; roof + 12 + r * 12 < h; r++) for (let k = 0; k < cols; k++) rect(hash(k, r + 40) > 0.6 + day * 0.4 ? "#ffcf5e" : blend("#17183d", "#4b3866", day), wx + k * 11, roof + 12 + r * 12, 6, 7);
+    rect(blend("#3b3f86", "#8a6a94", day), bx - 5, roof, bw + 10, 6); rect(blend("#a9b8ff", "#ffe6bd", day), bx - 5, roof, bw + 10, 1); rect("#14153a", bx - 5, roof + 6, bw + 10, 2);
+    if (close) souvenirs.forEach((_, k) => {    // each souvenir shines in turn
+      const s = since - ENDING.glint - k * ENDING.glintEvery; if (s < 0 || s > 0.42) return;
+      const [a, b] = heap(k), x = cx + a + 7, y = cy + b + 1, r = Math.round(4 * Math.sin(s / 0.42 * Math.PI));
+      rect("#ffffff", x - r, y, r * 2 + 1, 1); rect("#ffffff", x, y - r, 1, r * 2 + 1);
+    });
+    if (!close) {                              // the top of the handrail
+      const rail = blend("#dfe6ff", "#fff0d2", day), x = mid - 6;
+      line(rail, x - 13, roof, x, roof - 13, 2); line(rail, x, roof - 13, x + 9, roof - 13, 2); rect(rail, x + 9, roof - 12, 2, 12);
+    }
+    if (wide) for (let i = 0; i < 6; i++) {    // birds
+      const x = (since * (7 + i % 3) + i * 13) - 60, y = h * 0.4 + i * 4 - since * 0.8 + Math.sin(t + i) * 2, up = Math.floor(t * 5 + i) % 2;
+      const ink = blend("#2a1c4a", "#5a3b62", day); rect(ink, x, y, 1, 1); rect(ink, x - 2, y - up, 2, 1); rect(ink, x + 1, y - up, 2, 1);
+    }
+    if (t > ENDING.fin) word("FIN", mid - 8.5 * Math.round(w / 60), h * 0.16, Math.round(w / 60), [`rgba(255,250,232,${clamp((t - ENDING.fin) / 1.6)})`]);
+    // Black between shots
+    const next = ENDING.shots[n + 1]?.at ?? Infinity, dark = Math.max(1 - since / (n ? 0.5 : 1), 1 - (next - t) / 0.4);
+    if (dark > 0) rect(`rgba(5,6,26,${clamp(dark)})`, 0, 0, w, h);
+  }
+  return { draw, layout, ending, shotAt };
+})();
+</script>
+
+<script>
+// ---------- Page: input, drawing, loop ----------
+const $ = (id) => document.getElementById(id);
+const canvas = $("c"), g = canvas.getContext("2d"), root = document.documentElement;
+let index = 0, level, segs, cart, prev, items, box;
+let state = "ready", elapsed = 0, endedAt = 0;
+// ready: waiting for the first press, the ghost plays; play; over: out of time;
+// leaving: carried off by the exit escalator; riding: the next floor slides in; ending: on the roof
+let picked = [], arriving = 0, leave = null, ride = null, finale = 0;
+const ARRIVE = 0.6, LEAVE = 0.8, RIDE = 1;
+let ghost = null, marks = [], sparks = [], labels = [];
+
+// --- What the player finished, kept between visits where the browser allows it
+const saved = { last: 0, done: [], souvenirs: {} };
+try { Object.assign(saved, JSON.parse(localStorage.getItem("caddie-racer-3"))); } catch {}
+if (!LEVELS[saved.last]) saved.last = 0;
+const save = () => { try { localStorage.setItem("caddie-racer-3", JSON.stringify(saved)); } catch {} };
+
+// --- Levels
+const seconds = (s) => Math.max(0, s).toFixed(1).replace(".", ",");
+const chips = LEVELS.map((l, i) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = i + 1; b.setAttribute("aria-label", `Étage ${i + 1} : ${l.floor}`);
+  b.addEventListener("click", () => { if (state !== "leaving" && state !== "riding") load(i); b.blur(); });
+  $("levels").append(b);
+  return b;
+});
+function load(i) {
+  index = saved.last = i; save();
+  level = LEVELS[i]; segs = segmentsOf(level);
+  const xs = level.walls.map((p) => p[0]), ys = level.walls.map((p) => p[1]);
+  box = { x: Math.min(...xs), y: Math.min(...ys) };
+  box.w = Math.max(...xs) - box.x; box.h = Math.max(...ys) - box.y;
+  reset(); resize(); arriving = ARRIVE;
+}
+function reset() {
+  cart = newCart(level); prev = { ...cart }; items = [...level.items]; picked = []; arriving = 0; taps = [];
+  state = "ready"; elapsed = 0; marks = []; sparks = []; labels = [];
+  startGhost();
+  $("end").hidden = true;
+  chips.forEach((b, i) => { b.classList.toggle("done", saved.done.includes(i)); b.setAttribute("aria-current", i === index); });
+  showProgress();
+}
+function startGhost() { ghost = level.demo ? { cart: newCart(level), t: 0, keys: null } : null; }
+let clockShown = "";
+function showProgress() {
+  $("count").textContent = `${level.items.length - items.length}/${level.items.length}`;
+  showClock();
+}
+function showClock() {
+  const left = level.time - elapsed, text = seconds(left);
+  if (text === clockShown) return;
+  if (state === "play" && left < 5 && Math.ceil(left) < Math.ceil(parseFloat(clockShown.replace(",", ".")))) Sound.tick();
+  $("clock").textContent = clockShown = text; $("clock").classList.toggle("low", left < 5);
+}
+function outOfTime() {
+  state = "over"; endedAt = performance.now(); Sound.end(false);
+  $("verdict").textContent = "Temps écoulé";
+  $("detail").textContent = "L'escalator de sortie était encore loin. Reprends au pied de l'étage.";
+  $("next").textContent = "Réessayer";
+  $("next").onclick = () => reset();
+  $("end").hidden = false;
+}
+
+// --- What lies in the cart: a souvenir of every floor so far, and what was just picked up here
+const souvenirs = () => LEVELS.flatMap((l, i) => l.items.map((it) => it[2]).filter((k) => (saved.souvenirs[i] ?? []).includes(k) || (i === index && picked.includes(k))));
+
+// --- From floor to floor
+function takeEscalator() {
+  state = "leaving"; Sound.end(true);
+  leave = { t: 0, x: cart.x, y: cart.y, a: cart.a };
+  saved.souvenirs[index] = [...new Set([...(saved.souvenirs[index] ?? []), ...picked])];
+  if (!saved.done.includes(index)) saved.done.push(index);
+  save();
+}
+const shot = document.createElement("canvas");
+function nextFloor() {
+  if (index === LEVELS.length - 1) return startEnding();
+  shot.width = canvas.width; shot.height = canvas.height; shot.getContext("2d").drawImage(canvas, 0, 0);
+  load(index + 1);
+  state = "riding"; ride = { t: 0 };
+}
+
+// --- The end, on the roof
+function startEnding() {
+  state = "ending"; finale = 0; releaseAll(); Sound.move(0); Sound.play("ending"); Sound.wind(true);
+  $("leave").classList.remove("on");
+  root.classList.add("ending"); resizeTitle();
+}
+function endingFrame(dt) {
+  const was = finale, before = Title.shotAt(was), load = souvenirs(); finale += dt;
+  if (Title.shotAt(finale) !== before) resizeTitle();
+  $("leave").classList.toggle("on", finale >= ENDING.done);
+  // Told by sound too: the wheels on the roof until they stop, then a chime for each souvenir
+  Sound.move(finale > 2.5 && finale < 4.7 ? 150 * (1 - (finale - 2.5) / 2.2) : 0);
+  load.forEach((_, k) => { const at = ENDING.shots[1].at + ENDING.glint + k * ENDING.glintEvery; if (was < at && finale >= at) Sound.chime(k); });
+  Title.ending(tg, tc.width, tc.height, { t: finale, souvenirs: load });
+}
+// A press moves on to the next shot, then to the way home
+function skipShot() {
+  if (finale < 1 || finale >= ENDING.done) return;
+  finale = ENDING.shots[Title.shotAt(finale) + 1]?.at ?? ENDING.done; resizeTitle();
+}
+// The climb is over: the next one starts at the bottom, with an empty cart
+function closeEnding() {
+  if (finale < ENDING.done) return;
+  Sound.wind(false);
+  saved.last = 0; saved.souvenirs = {}; save();
+  root.classList.remove("ending"); load(0); goHome();
+}
+$("leave").addEventListener("click", closeEnding);
+
+// --- Title screen, drawn small and shown in big pixels
+const tc = $("tc"), tg = tc.getContext("2d"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const title = { t: calm ? TITLE.ready : 0, go: null, px: 1, waiting: calm ? null : 0, pressed: null };
+const titled = () => root.classList.contains("titled");
+function resizeTitle() {
+  const zoom = titled() ? 1 : ENDING.shots[Title.shotAt(finale)].zoom;
+  title.px = Math.max(1, Math.floor(Math.min(innerWidth / 150, innerHeight / 170) / zoom));
+  tc.width = Math.ceil(innerWidth / title.px); tc.height = Math.ceil(innerHeight / title.px);
+  tc.style.width = tc.width * title.px + "px"; tc.style.height = tc.height * title.px + "px";
+  const b = Title.layout(tc.width, tc.height).button;
+  for (const [css, v] of [["left", b.x], ["top", b.y], ["width", b.w], ["height", b.h]]) $("start").style[css] = v * title.px + "px";
+}
+function skipIntro() {
+  if (title.waiting !== null) title.pressed ??= title.waiting;
+  else if (title.t < TITLE.pan) { title.t = TITLE.pan; Sound.rise(0); }
+}
+function goHome() {
+  if (titled() || state === "ending" && finale < ENDING.done) return;
+  releaseAll(); reset();
+  title.t = calm ? TITLE.ready : TITLE.pan; title.go = null;
+  $("start").classList.remove("ready"); root.classList.add("titled");
+  Sound.move(0); Sound.play(calm ? "title" : "none"); resize();
+}
+$("home").addEventListener("click", (e) => { goHome(); e.currentTarget.blur(); });
+function launch() {
+  if (title.go !== null || title.t < TITLE.ready) return;
+  load(saved.last);
+  title.go = 0; Sound.unlock(); Sound.play("none"); Sound.start();
+}
+// Returns true while the title still hides the game.
+function titleFrame(dt) {
+  if (title.waiting !== null) {              // the climb starts with the sound, or without if there is none
+    title.waiting += dt;
+    if (title.pressed !== null && (Sound.ready() || title.waiting - title.pressed > 0.5)) { title.waiting = null; Sound.rise(TITLE.slam); }
+    Title.draw(tg, tc.width, tc.height, { t: 0, waiting: title.waiting, calm });
+    return true;
+  }
+  const before = title.t; title.t += dt;
+  if (before < TITLE.slam && title.t >= TITLE.slam) { Sound.bounce(1, 400); Sound.play("title"); }
+  if (title.t >= TITLE.ready) $("start").classList.add("ready");
+  if (title.go !== null) {
+    const was = title.go; title.go += dt;
+    if (was < TITLE.shut && title.go >= TITLE.shut) Sound.play("game");
+    if (title.go >= TITLE.open) { root.classList.remove("titled"); resize(); return false; }
+  }
+  Title.draw(tg, tc.width, tc.height, { t: title.t, go: title.go, calm, hot: $("start").matches(":hover, :active") });
+  return title.go === null || title.go < TITLE.shut;
+}
+$("start").addEventListener("click", launch);
+
+// --- Input: eight directions, those of the screen: eight buttons to touch, or four arrows, two at once for a diagonal.
+const keys = new Map(), touches = new Map();     // key code or finger -> "up", "upleft"...
+const KEYMAP = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down" };
+let taps = [];                                   // directions pressed, waiting for the next step
+const pressed = () => [...keys.values(), ...touches.values()];
+const pads = [...document.querySelectorAll(".key")];
+function refreshPads() {
+  const now = heldDir();
+  for (const p of pads) p.classList.toggle("on", DIRS[p.dataset.k] === now);
+}
+// `from` (keys or touches) now holds `what` under `id`; a direction it didn't hold is a press.
+function press(from, id, what) {
+  if (from.get(id) === what) return;
+  from.delete(id); from.set(id, what);
+  if (state !== "over") taps.push(DIRS[what]);
+  refreshPads();
+}
+function release(from, id) { from.delete(id); refreshPads(); }
+function releaseAll() { keys.clear(); touches.clear(); taps = []; refreshPads(); }
+const heldDir = () => {
+  const [a, b] = pressed().slice(-2).map((k) => DIRS[k]);
+  if (b === undefined) return a ?? null;
+  const way = towards(a, b);
+  return way !== null && (b - a) % 2 === 0 ? (a + way + 8) % 8 : b;
+};
+
+addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  Sound.unlock();
+  const letter = e.key?.toLowerCase();      // the letter printed on the key, on any layout
+  if (letter === "m" || letter === "n") { if (!e.repeat) toggle(letter === "m" ? "mute" : "tune"); return; }
+  if (titled()) {
+    if (e.target.closest?.("#bar") || !["Enter", "NumpadEnter", "Space"].includes(e.code)) return;
+    e.preventDefault();
+    if (!e.repeat) { skipIntro(); launch(); }
+    return;
+  }
+  if (state === "ending") {
+    if (!["Enter", "NumpadEnter", "Space"].includes(e.code) || e.target.closest?.("button")) return;
+    e.preventDefault(); if (!e.repeat) { if (finale >= ENDING.done) closeEnding(); else skipShot(); }
+    return;
+  }
+  if (e.code === "KeyR") { if (state !== "leaving" && state !== "riding") reset(); return; }
+  if (e.code === "Escape") return goHome();
+  if (state === "over" && ["Enter", "NumpadEnter", "Space"].includes(e.code)) {
+    e.preventDefault();                       // half a second, so a push held at the buzzer doesn't skip the result
+    if (!e.repeat && performance.now() - endedAt > 500) $("next").click();
+    return;
+  }
+  if (!KEYMAP[e.code] || (e.code === "Space" && e.target.closest?.("button"))) return;
+  e.preventDefault();
+  if (!e.repeat) press(keys, e.code, KEYMAP[e.code]);
+});
+addEventListener("keyup", (e) => release(keys, e.code));
+addEventListener("blur", releaseAll);
+function toggle(id) {
+  const off = $(id).getAttribute("aria-pressed") !== "true";
+  $(id).setAttribute("aria-pressed", off);
+  if (id === "mute") Sound.mute(off); else Sound.music(!off);
+}
+for (const id of ["mute", "tune"]) $(id).addEventListener("click", (e) => { toggle(id); e.currentTarget.blur(); });
+document.addEventListener("visibilitychange", () => document.hidden ? Sound.pause() : Sound.unlock());
+$("reset").addEventListener("click", (e) => { if (state !== "leaving" && state !== "riding") reset(); e.currentTarget.blur(); });
+
+const isTouch = () => root.classList.contains("touch");
+if (matchMedia("(hover: none) and (pointer: coarse)").matches) root.classList.add("touch");
+addEventListener("pointerdown", (e) => {
+  window.focus(); Sound.unlock();
+  if (titled()) { if (!e.target.closest?.("#bar")) skipIntro(); return; }
+  if (state === "ending") { if (!e.target.closest?.("button")) skipShot(); return; }
+  if (e.pointerType === "mouse" || e.target.closest?.("button, #end")) return;
+  if (!isTouch()) { root.classList.add("touch"); resize(); }
+  aimTouch(e);
+});
+// The direction from the middle of the cross, wherever the thumb lands around it: eight equal slices.
+function aimTouch(e) {
+  const b = $("cross").getBoundingClientRect(), x = e.clientX - (b.left + b.right) / 2, y = e.clientY - (b.top + b.bottom) / 2;
+  const far = Math.hypot(x, y), was = touches.get(e.pointerId), angle = Math.atan2(y, x) / TUNE.notch;
+  if (far > 170 || far < 14) return;       // the middle is no direction
+  if (was && Math.abs(towardsBy(DIRS[was], angle)) < 0.65) return;      // a sliding thumb must clearly change its mind
+  press(touches, e.pointerId, Object.keys(DIRS)[(Math.round(angle) + 8) % 8]);
+}
+const towardsBy = (from, to) => ((to - from + 12) % 8) - 4;
+addEventListener("pointermove", (e) => { if (touches.has(e.pointerId)) aimTouch(e); });
+for (const t of ["pointerup", "pointercancel"]) addEventListener(t, (e) => { Sound.unlock(); release(touches, e.pointerId); });
+addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+
+// --- View: the whole level fits; the still scenery is drawn once per size.
+const EDGE = 46, SHELF = 34;       // room around the floor, for the escalators; depth of the shelves
+const still = document.createElement("canvas");
+let scale = 1, ox = 0, oy = 0, dpr = 1, slide = 0;       // slide: how far down the whole floor is drawn, in canvas pixels
+
+function resize() {
+  if (titled() || state === "ending") resizeTitle();
+  const W = innerWidth, H = innerHeight;
+  dpr = Math.min(2, devicePixelRatio || 1);
+  canvas.width = still.width = Math.round(W * dpr); canvas.height = still.height = Math.round(H * dpr);
+  const wide = W - H > 300;
+  root.classList.toggle("wide", wide);
+  $("hint").textContent = `Étage ${index + 1}, ${level.floor}. ${level.hint[isTouch() ? "touch" : "kb"]}`;
+  const pads = isTouch() && !wide ? 174 : 6, full = { w: box.w + 2 * EDGE, h: box.h + 2 * EDGE };
+  // Wide screens keep a column on each side for the texts and thumbs; tall ones put the texts on top.
+  const side = wide ? Math.max(210, (W - (H - 12) * full.w / full.h) / 2 - 10) : 4;
+  root.style.setProperty("--side", side + "px");
+  const top = wide ? 6 : $("hud").getBoundingClientRect().bottom + 6;
+  scale = Math.max(0.1, Math.min((W - 2 * side) / full.w, (H - top - pads) / full.h));
+  ox = W / 2 - (box.x + box.w / 2) * scale; oy = top + (H - top - pads) / 2 - (box.y + box.h / 2) * scale;
+  drawStill(still.getContext("2d"));
+}
+const world = (c) => c.setTransform(scale * dpr, 0, 0, scale * dpr, ox * dpr, oy * dpr + (c === g ? slide : 0));
+
+function floorPath(c) {
+  c.beginPath();
+  const shelves = (level.shelves ?? []).map(([x, y, w, h]) => [[x, y], [x, y + h], [x + w, y + h], [x + w, y]]);
+  for (const poly of [level.walls, ...shelves]) { poly.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); }
+}
+function drawStill(c) {
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = "#17323a"; c.fillRect(0, 0, still.width, still.height);
+  world(c);
+  // Shelves of products behind every wall
+  const colors = ["#e2382d", "#f2b01e", "#3f8fc4", "#f4efe2", "#58a55c", "#e87f3a", "#8d5a97"];
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  c.fillStyle = "#0e2329";
+  for (const [x, y, w, h] of level.shelves ?? []) c.fillRect(x, y, w, h);
+  for (const s of segs) {
+    if (s.shelf && s.len < 100) continue;     // shelf ends
+    c.save(); c.transform(s.tx, s.ty, s.nx, s.ny, s.x, s.y);
+    c.fillStyle = "#0e2329"; if (!s.shelf) c.fillRect(0, -SHELF + 2, s.len, SHELF);
+    for (let x = 4; x < s.len - 12;) {
+      const w = Math.min(s.len - 4 - x, 12 + rnd() * 16), h = 14 + rnd() * 9;
+      c.fillStyle = colors[Math.floor(rnd() * colors.length)];
+      c.fillRect(x, -7 - h, w - 2, h);
+      x += w;
+    }
+    c.restore();
+  }
+  // Tiled floor
+  c.save(); floorPath(c); c.clip("evenodd");
+  c.fillStyle = level.tiles[0]; c.fillRect(box.x, box.y, box.w, box.h);
+  c.fillStyle = level.tiles[1];
+  for (let y = 0; y * 50 < box.h; y++) for (let x = y % 2; x * 50 < box.w; x += 2) c.fillRect(box.x + x * 50, box.y + y * 50, 50, 50);
+  c.restore();
+  floorPath(c); c.strokeStyle = "#8fa3a8"; c.lineWidth = 5; c.lineJoin = "round"; c.stroke();
+  floorArrow(c, level.entry, 148, "#17323a"); floorArrow(c, level.exit, -92, "#17323a");
+}
+
+// --- Escalators, drawn along the way they run: x goes through the wall, y across the steps
+function along(c, { x, y, dir }, paint) { c.save(); c.translate(x, y); c.rotate(dir * TUNE.notch); paint(); c.restore(); }
+function floorArrow(c, escalator, at, color) {
+  along(c, escalator, () => {
+    c.globalAlpha = 0.45; c.strokeStyle = color; c.lineWidth = 7; c.lineCap = c.lineJoin = "round";       // painted on the floor
+    c.beginPath(); c.moveTo(at - 17, 0); c.lineTo(at + 15, 0); c.moveTo(at + 3, -12); c.lineTo(at + 15, 0); c.lineTo(at + 3, 12); c.stroke();
+  });
+}
+function drawEscalator(escalator, out, time) {
+  const from = out ? -22 : -42, length = 64;
+  along(g, escalator, () => {
+    g.fillStyle = "#3b4a51"; g.beginPath(); g.roundRect(from, -30, length, 60, 5); g.fill();       // the two handrails
+    g.save(); g.beginPath(); g.rect(from + 1, -25, length - 2, 50); g.clip();
+    g.fillStyle = "#a9b4b9"; g.fillRect(from, -25, length, 50);
+    g.fillStyle = "#87949a";
+    for (let x = from - 10 + (calm ? 0 : (time * 26) % 10); x < from + length; x += 10) g.fillRect(x, -25, 2.5, 50);
+    // The far end sinks into the dark (from below) or into the light (going up)
+    const shade = g.createLinearGradient(from, 0, from + length, 0), ink = out ? "255,250,232" : "14,35,41";
+    shade.addColorStop(out ? 1 : 0, `rgba(${ink},.85)`); shade.addColorStop(out ? 0.4 : 0.6, `rgba(${ink},0)`);
+    g.fillStyle = shade; g.fillRect(from, -25, length, 50); g.restore();
+  });
+}
+
+// 0 = plain bounce, 1 = boosted.
+const STOPS = [[235, 165, 20], [24, 145, 78]];
+function boostColor(d, alpha = 1) {
+  const [a, b] = STOPS;
+  return `rgba(${a.map((v, i) => Math.round(v + (b[i] - v) * d))},${alpha})`;
+}
+
+// Where a cart going from x, y towards dx, dy meets a wall: distance left before touching it, and where on it.
+function lookAhead(x, y, dx, dy) {
+  let hit = null;
+  for (const s of segs) {
+    const into = dx * s.nx + dy * s.ny;
+    if (into > -0.02) continue;
+    const t = -((x - s.x) * s.nx + (y - s.y) * s.ny) / into, along = (x + dx * t - s.x) * s.tx + (y + dy * t - s.y) * s.ty;
+    if (t > 0 && along >= 0 && along <= s.len && (!hit || t < hit.t)) hit = { t, along, s, reach: Math.max(0, t - 30 / Math.max(0.3, -into)) };
+  }
+  return hit;
+}
+function dashes(x, y, dx, dy, length, color, width) {
+  if (length < 20) return;
+  const qx = x + dx * length, qy = y + dy * length;
+  g.lineCap = g.lineJoin = "round";
+  for (const [c, w] of [["#17323a", width + 4], [color, width]]) {
+    g.strokeStyle = c; g.lineWidth = w;
+    g.setLineDash([12, 13]); g.beginPath(); g.moveTo(x, y); g.lineTo(qx, qy); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.moveTo(qx - dx * 15 - dy * 11, qy - dy * 15 + dx * 11); g.lineTo(qx, qy); g.lineTo(qx - dx * 15 + dy * 11, qy - dy * 15 - dx * 11); g.stroke();
+  }
+}
+// The route: the line the cart is on up to the next wall, then the mirror line it would leave on.
+// The wall turns green when a press would count. Standing still: the line a push would take.
+function drawRoute(x, y) {
+  const speed = Math.hypot(cart.vx, cart.vy), moving = speed > 60;
+  const dx = moving ? cart.vx / speed : Math.cos(cart.aim), dy = moving ? cart.vy / speed : Math.sin(cart.aim);
+  const hit = lookAhead(x, y, dx, dy);
+  if (!hit) return;
+  for (let d = 0; d <= hit.reach; d += 15) if (onExit(level.exit, x + dx * d, y + dy * d)) {      // straight to the way out
+    if (moving) dashes(x + dx * 45, y + dy * 45, dx, dy, d - 45, boostColor(1), 5);
+    return;
+  }
+  if (cart.frozen > 0) return dashes(x + dx * 45, y + dy * 45, dx, dy, Math.max(40, hit.reach - 45), boostColor(1), 7);   // being aimed
+  g.strokeStyle = "#17323a55"; g.lineWidth = 5; g.lineCap = "round"; g.setLineDash([2, 14]);
+  g.beginPath(); g.moveTo(x + dx * 45, y + dy * 45); g.lineTo(x + dx * Math.max(45, hit.reach), y + dy * Math.max(45, hit.reach)); g.stroke(); g.setLineDash([]);
+  if (!moving) return;
+  const { s, along } = hit, now = wallSoon(cart, segs) !== null ? 1 : 0, half = now ? 95 : 60;
+  const from = Math.max(0, along - half), to = Math.min(s.len, along + half);
+  g.strokeStyle = boostColor(now); g.lineWidth = now ? 16 : 9;
+  g.beginPath(); g.moveTo(s.x + s.tx * from, s.y + s.ty * from); g.lineTo(s.x + s.tx * to, s.y + s.ty * to); g.stroke();
+  const px = x + dx * hit.reach, py = y + dy * hit.reach, into = dx * s.nx + dy * s.ny, ax = dx - 2 * into * s.nx, ay = dy - 2 * into * s.ny;
+  // Every way out a press could choose
+  g.strokeStyle = "#17323a66"; g.lineWidth = 6; g.lineCap = "round";
+  for (let w = 0; w < 8; w++) {
+    const wx = Math.cos(w * TUNE.notch), wy = Math.sin(w * TUNE.notch);
+    if (wx * s.nx + wy * s.ny > -0.01) { g.beginPath(); g.moveTo(px + wx * 22, py + wy * 22); g.lineTo(px + wx * 62, py + wy * 62); g.stroke(); }
+  }
+  const next = lookAhead(px + s.nx, py + s.ny, ax, ay);
+  dashes(px, py, ax, ay, next ? next.reach : 200, boostColor(now), 5);
+}
+
+function drawItems(time) {
+  items.forEach(([x, y, kind], n) => {
+    const pulse = calm ? 0 : Math.sin(time * 4 + n), r = 25 + pulse * 1.5;
+    g.fillStyle = "#17323a26"; g.beginPath(); g.arc(x + 2, y + 5, r, 0, 7); g.fill();
+    g.fillStyle = "#ffffff"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.strokeStyle = "#f2b01e"; g.lineWidth = 4; g.stroke();
+    pixels(kind, (color, i, j) => { g.fillStyle = color; g.fillRect(x - 17 + i * 3.4, y - 17 + j * 3.4, 3.6, 3.6); });
+  });
+}
+// The ghost shows the way, with the cross it is using above it.
+function drawGhost() {
+  const { cart: c, keys: k } = ghost;
+  g.globalAlpha = 0.45; drawCart(c.x, c.y, c.a); g.globalAlpha = 1;
+  const y = c.y - 92 < box.y ? c.y + 84 : c.y - 84, x = Math.min(box.x + box.w - 45, Math.max(box.x + 45, c.x));
+  g.fillStyle = "#17323acc"; g.beginPath(); g.roundRect(x - 40, y - 40, 80, 80, 16); g.fill();
+  for (let dir = 0; dir < 8; dir++) {
+    const dx = Math.round(Math.cos(dir * TUNE.notch)), dy = Math.round(Math.sin(dir * TUNE.notch));
+    const on = k?.held === dir;
+    g.fillStyle = on ? "#ff4a3d" : "#ffffff55"; g.fillRect(x + dx * 21 - 10, y + dy * 21 - 10, 20, 20);
+  }
+}
+// Flames while a boost lasts
+function drawFlames(x, y, a) {
+  const power = Math.min(1, cart.boost / 200);
+  if (power < 0.1) return;
+  g.save(); g.translate(x, y); g.rotate(a);
+  for (const [color, size] of [["#ff6f1a", 1], ["#ffd23c", 0.55]]) for (const side of [-10, 10]) {
+    const l = (26 + (calm ? 8 : Math.random() * 16)) * power * size;
+    g.fillStyle = color; g.beginPath(); g.moveTo(-34, side - 7 * size); g.lineTo(-34 - l, side); g.lineTo(-34, side + 7 * size); g.fill();
+  }
+  g.restore();
+}
+
+// Places in the basket, seen from above: a first layer, then a second on top
+const PLACES = [[-13, -7], [0, -7], [13, -6], [-13, 6], [0, 6], [13, 5], [-7, 0], [6, -1], [19, 0], [0, 0]];
+function drawCart(x, y, a, load = []) {
+  g.save(); g.translate(x, y); g.rotate(a);
+  g.fillStyle = "#17323a2e"; g.beginPath(); g.roundRect(-31, -15, 66, 40, 8); g.fill();
+  g.fillStyle = "#2b3438";
+  for (const [wx, wy] of [[22, 15], [22, -15], [-22, 18], [-22, -18]]) g.fillRect(wx - 5, wy - 2.5, 10, 5);
+  // Basket, narrower at the front
+  const basket = () => { g.beginPath(); g.moveTo(-23, -18); g.lineTo(31, -14); g.lineTo(31, 14); g.lineTo(-23, 18); g.closePath(); };
+  basket(); g.fillStyle = "#cfd8da"; g.fill();
+  // Wire mesh
+  basket(); g.save(); g.clip(); g.beginPath();
+  for (let i = -14; i < 31; i += 9) { g.moveTo(i, -19); g.lineTo(i, 19); }
+  for (let j = -9; j <= 9; j += 9) { g.moveTo(-23, j); g.lineTo(31, j * 0.8); }
+  g.strokeStyle = "#5c6970aa"; g.lineWidth = 1.2; g.stroke(); g.restore();
+  basket(); g.strokeStyle = "#4d5a60"; g.lineWidth = 3; g.lineJoin = "round"; g.stroke();
+  load.forEach((kind, k) => {
+    const [px, py] = PLACES[k % PLACES.length];
+    pixels(kind, (color, i, j) => { g.fillStyle = color; g.fillRect(px - 9.5 + i * 1.9, py - 9.5 + j * 1.9, 2, 2); });
+  });
+  // Handle
+  g.lineCap = "round"; g.beginPath(); g.moveTo(-23, -15); g.lineTo(-30, -15); g.moveTo(-23, 15); g.lineTo(-30, 15); g.stroke();
+  g.strokeStyle = "#e2382d"; g.lineWidth = 6; g.beginPath(); g.moveTo(-30, -16); g.lineTo(-30, 16); g.stroke();
+  g.restore();
+}
+
+// A bounce, or the press that boosts it just after.
+function onBounce(e) {
+  const good = e.boosted ? 1 : 0;
+  Sound.bounce(good, e.impact);
+  const n = 5 + good * 13;
+  for (let i = 0; i < n; i++) {
+    const a = Math.atan2(e.ny, e.nx) + (Math.random() - 0.5) * 2.4, v = 80 + Math.random() * 260;
+    sparks.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, d: good });
+  }
+  if (good) labels.push({ x: Math.min(box.x + box.w - 95, Math.max(box.x + 95, e.x + e.nx * 70)), y: Math.min(box.y + box.h - 45, Math.max(box.y + 65, e.y + e.ny * 70)), life: 1 });
+  if (labels.length > 2) labels.shift();
+  if (isTouch()) navigator.vibrate?.(Math.round(8 + good * 27));
+}
+
+// Wheel marks while the cart drifts sideways
+function addMarks() {
+  const c = Math.cos(cart.a), s = Math.sin(cart.a);
+  if (Math.abs(cart.vy * c - cart.vx * s) < 90) return;
+  for (const side of [-17, 17]) {
+    const rx = -c * 22 - s * side, ry = -s * 22 + c * side;
+    marks.push({ x: cart.x + rx, y: cart.y + ry, x0: cart.x + rx - cart.vx * 4 * TUNE.step, y0: cart.y + ry - cart.vy * 4 * TUNE.step, life: 1 });
+  }
+}
+
+function draw(t, dt) {
+  const mix = (k) => prev[k] + (cart[k] - prev[k]) * t, x = mix("x") + mix("lagX"), y = mix("y") + mix("lagY"), a = mix("a");
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(still, 0, slide);
+  world(g);
+  drawEscalator(level.entry, false, last / 1000); drawEscalator(level.exit, true, last / 1000);
+  g.lineWidth = 4; g.lineCap = "butt";
+  for (const m of marks) {
+    m.life -= dt / 1.6;
+    g.strokeStyle = `rgba(60,70,74,${Math.max(0, m.life) * 0.3})`;
+    g.beginPath(); g.moveTo(m.x0, m.y0); g.lineTo(m.x, m.y); g.stroke();
+  }
+  if (state === "play") drawRoute(x, y);
+  drawItems(last / 1000);
+  if (state === "ready" && ghost && !titled()) drawGhost();
+  // Coming in and going out, the cart rides the steps
+  const way = (e, d) => [Math.cos(e.dir * TUNE.notch) * d, Math.sin(e.dir * TUNE.notch) * d];
+  g.save();
+  if (state === "leaving") {
+    const k = Math.min(1, leave.t / LEAVE), [ex, ey] = way(level.exit, 62), pull = 1 - (1 - k) ** 2, turn = wrap(level.exit.dir * TUNE.notch - leave.a);
+    g.globalAlpha = Math.min(1, (1 - k) * 3);
+    drawCart(leave.x + (level.exit.x + ex - leave.x) * pull, leave.y + (level.exit.y + ey - leave.y) * pull, leave.a + turn * Math.min(1, k * 2), souvenirs());
+  } else {
+    const k = Math.max(0, arriving / ARRIVE), [ax, ay] = way(level.entry, -140 * k * k);
+    g.globalAlpha = Math.min(1, (1 - k) * 2);
+    drawFlames(x + ax, y + ay, a); drawCart(x + ax, y + ay, a, souvenirs());
+  }
+  g.restore();
+  for (const p of sparks) {
+    p.life -= dt * 2.2; p.x += p.vx * dt; p.y += p.vy * dt;
+    g.fillStyle = boostColor(p.d, Math.max(0, p.life)); g.fillRect(p.x - 3, p.y - 3, 6, 6);
+  }
+  g.textAlign = "center"; g.font = `700 ${Math.max(26, 15 / scale)}px ui-rounded, system-ui, sans-serif`;
+  for (const l of labels) {
+    g.globalAlpha = Math.max(0, Math.min(1, l.life * 2));
+    g.lineWidth = 6; g.lineJoin = "round"; g.strokeStyle = "#fff"; g.strokeText("Boost !", l.x, l.y);
+    g.fillStyle = boostColor(1); g.fillText("Boost !", l.x, l.y);
+  }
+  g.globalAlpha = 1;
+  const alive = (o) => o.life > 0;
+  marks = marks.filter(alive); sparks = sparks.filter(alive); labels = labels.filter(alive);
+}
+
+// --- Loop: fixed physics steps, interpolated drawing (same game at 60 or 120 Hz)
+let last = 0, acc = 0, ticks = 0, shown = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (titled()) {
+    if (!titleFrame(dt)) draw(1, 0);
+    return requestAnimationFrame(frame);
+  }
+  if (state === "ending") { endingFrame(dt); return requestAnimationFrame(frame); }
+  if (state === "leaving") {
+    leave.t += dt; draw(1, dt); Sound.move(0);
+    if (leave.t >= LEAVE) nextFloor();
+    return requestAnimationFrame(frame);
+  }
+  if (state === "riding") {                  // the old floor goes down, the new one comes from above
+    ride.t += dt; taps = [];
+    const k = calm ? 1 : Math.min(1, ride.t / RIDE), up = k * k * (3 - 2 * k);
+    slide = Math.round((up - 1) * canvas.height); arriving = ARRIVE; draw(1, 0);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(shot, 0, slide + canvas.height); slide = 0;
+    if (k === 1) { state = "ready"; draw(1, 0); }
+    return requestAnimationFrame(frame);
+  }
+  acc += dt; arriving -= dt;
+  const held = heldDir();
+  if (state === "ready" && taps.length) state = "play";
+  if (state !== "play") taps = [];
+  while (acc >= TUNE.step) {
+    acc -= TUNE.step;
+    if (state === "ready") {
+      if (!ghost) continue;
+      ghost.keys = demoInput(level.demo, ghost.t); ghost.t += TUNE.step;
+      if (ghost.keys) step(ghost.cart, ghost.keys, segs); else startGhost();
+      continue;
+    }
+    prev = { ...cart };
+    const now = state === "play" ? { held, tap: taps.shift() ?? null } : { tap: null, held: null }, aimed = cart.aim;
+    for (const e of step(cart, now, segs)) onBounce(e);
+    if (Math.abs(cart.aim - aimed) > 0.1) Sound.turn();
+    if (++ticks % 4 === 0) addMarks();
+    if (state !== "play") continue;
+    if (cart.frozen <= 0) elapsed += TUNE.step;
+    const got = collect(cart, items);
+    for (const [x, y, kind] of got) {
+      picked.push(kind); Sound.pick(items.length);
+      for (let i = 0; i < 10; i++) sparks.push({ x, y, vx: Math.cos(i * 0.628) * 190, vy: Math.sin(i * 0.628) * 190, life: 1, d: 0 });
+    }
+    if (got.length) showProgress();
+    if (leaves(cart, level.exit)) { takeEscalator(); break; }
+    if (elapsed >= level.time) outOfTime();
+  }
+  showClock();
+  draw(acc / TUNE.step, cart.frozen > 0 ? 0 : dt);   // sparks and flames stop with time
+  const speed = Math.hypot(cart.vx, cart.vy), kmh = Math.round(speed / 20);
+  Sound.move(speed);
+  if (kmh !== shown) $("kmh").textContent = shown = kmh;
+  requestAnimationFrame(frame);
+}
+addEventListener("resize", resize);
+load(saved.last);
+requestAnimationFrame((now) => { last = now; frame(now); });
+</script>
+</body>
+</html>

@@ -12,7 +12,7 @@ S.LEVELS.forEach((L, n) => {
     console.log(n + 1, "ghost: left", items.length, "of", L.items.length, out ? "exit in" : "NO EXIT", t.toFixed(1) + "s", log.join(" | "), `end ${c.x.toFixed(0)},${c.y.toFixed(0)}`);
     process.env.TUNE || assert(items.length === 0 && out);
   }
-  const [i1, i2] = L.items, goals = [...(n === 5 ? [[85, 500], i1, [757, 230], i2] : L.items), [L.exit.x, L.exit.y, "exit"]];   // the last floor winds too much for a crow's flight
+  const [i1, i2] = L.items, goals = [...({ 5: [[85, 500], i1, [757, 230], i2], 6: [[1310, 660], i1, [1310, 290], [1310, 60], [612, 60], i2, [225, 830], [800, 830]] }[n] ?? L.items), [L.exit.x, L.exit.y, "exit"]];   // the last floor winds too much for a crow's flight
   // beam search, items in listed order
   const acts = [{ tap: null, held: null }, ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap((d) => [{ tap: d, held: null }, { tap: d, held: d }, { tap: null, held: d }])];
   let beam = [{ c: S.newCart(L), items: [...goals], s: 0 }], done = null;
@@ -27,7 +27,7 @@ S.LEVELS.forEach((L, n) => {
     }
     next.sort((p, q) => q.s - p.s);
     const seen = new Set(); beam = [];
-    for (const b of next) { const key = [b.c.x / 15 | 0, b.c.y / 15 | 0, Math.round(b.c.aim * 4), b.c.vx / 60 | 0, b.c.vy / 60 | 0, b.items.length].join(); if (!seen.has(key)) { seen.add(key); beam.push(b); if (beam.length >= 400) break; } }
+    for (const b of next) { const key = [b.c.x / 15 | 0, b.c.y / 15 | 0, Math.round(b.c.aim * 4), b.c.vx / 60 | 0, b.c.vy / 60 | 0, b.items.length].join(); if (!seen.has(key)) { seen.add(key); beam.push(b); if (beam.length >= (n === 6 ? 60 : 400)) break; } }
   }
   console.log(n + 1, L.floor, "bot:", done?.toFixed(1), "s of", L.time);
   process.env.TUNE || assert(done && done < L.time * 0.65);
@@ -52,3 +52,10 @@ S.LEVELS.forEach((L, n) => {
     console.log(n + 1, "press", off, gone ? "out" : "STUCK", "left", items.length, "in", t.toFixed(1) + "s", process.env.TUNE ? log.join(" ") : ""); process.env.TUNE || assert(gone && items.length === 0);
   }
 });
+
+// Level 7: every way to the exit goes through the top; the blocked places are really blocked
+{ const L = S.LEVELS[6], segs = S.segmentsOf(L), R = 17, G = 5;      // narrower than the cart: 17 px on each side
+  const free = (x, y) => { for (let a = 0; a < 16; a++) if (!segs.inside(x + R * Math.cos(a * Math.PI / 8), y + R * Math.sin(a * Math.PI / 8))) return false; return true; };
+  const reach = (closed) => { const seen = new Set(), todo = [[1490, 970]]; while (todo.length) { const [x, y] = todo.pop(), k = x + "," + y; if (seen.has(k) || !free(x, y) || closed(x, y)) continue; seen.add(k); todo.push([x + G, y], [x - G, y], [x, y + G], [x, y - G]); } return seen; };
+  const all = reach(() => false); assert(all.has("955,1000") && all.has("1550,290") && all.has("225,440"));
+  assert(!reach((x, y) => x < 1212 && y < 105).has("955,1000"), "a way around the top"); console.log("7 no shortcut"); }

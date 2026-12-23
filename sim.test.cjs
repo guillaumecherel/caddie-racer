@@ -15,7 +15,7 @@ const cart = (vx, vy) => ({ ...S.newCart({ start: { x: 0, y: 30, a: 0 } }), vx, 
   for (let i = 0; i < 480; i++) S.step(c, { tap: null, held: null }, []); assert(sp(c) < 400 && c.boost < 8); }
 // eight directions: a press points the cart there at once
 const none = { tap: null, held: null }, compass = (c) => ((Math.round(c.aim / Math.PI * 4) % 8) + 8) % 8, facing = (a) => S.newCart({ start: { x: 0, y: 0, a: a * Math.PI / 4 } });
-for (let from = 0; from < 8; from++) for (let to = 0; to < 8; to++) { const c = facing(from); S.step(c, { tap: to, held: to }, []); for (let i = 0; i < 40; i++) S.step(c, none, []); assert(compass(c) === to && sp(c) < 5); }
+for (let from = 0; from < 8; from++) for (let to = 0; to < 8; to++) { const c = facing(from); S.step(c, { tap: to, held: to }, []); for (let i = 0; i < 40; i++) S.step(c, none, []); assert(compass(c) === to && sp(c) < 1.2 * S.TUNE.thrust * S.TUNE.step); }
 // letting go of two arrows, one a moment before the other: still on the diagonal; one kept: follows it
 const letGo = (ms) => { const c = facing(7); S.step(c, { tap: 0, held: 7 }, []); for (let i = 0; i < 60; i++) S.step(c, { tap: null, held: 7 }, []); for (let i = 0; i < ms * .12; i++) S.step(c, { tap: null, held: 0 }, []); return compass(c); };
 assert(letGo(40) === 7 && letGo(300) === 0);

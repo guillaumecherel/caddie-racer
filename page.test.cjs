@@ -32,7 +32,7 @@ const touch = (type, deg, far = 55) => on[type]({ pointerId: 7, pointerType: "to
 for (const wobble of [-20, 0, 20]) for (let d = 0; d < 8; d++) { touch("pointerdown", d * 45 + wobble); assert(peek.heldDir() === d, d + " " + wobble); touch("pointerup", 0); }
 touch("pointerdown", 0); touch("pointermove", 26); assert(peek.heldDir() === 0); touch("pointermove", 45); assert(peek.heldDir() === 1); touch("pointermove", 45, 5); assert(peek.heldDir() === 1); touch("pointerup", 0); assert(peek.heldDir() === null);
 for (const [a, b, d] of [["Up", "Right", 7], ["Right", "Down", 1], ["Left", "Up", 5], ["Down", "Left", 3], ["Left", "Right", 0]]) { key("keydown", "Arrow" + a); key("keydown", "Arrow" + b); assert(peek.heldDir() === d); key("keyup", "Arrow" + a); key("keyup", "Arrow" + b); }
-for (let i = 2; i < 6; i++) { peek.load(i); run(1); assert(peek.state() === "ready"); }
+for (let i = 2; i < 7; i++) { peek.load(i); run(1); assert(peek.state() === "ready"); }
 peek.takeEscalator(); run(1); assert(peek.state() === "ending"); run(15.5); assert(!els.leave.classList.contains("on")); run(2); assert(els.leave.classList.contains("on"));
 els.leave.click(); assert(peek.titled() && peek.state() === "ready"); run(2); els.start.click(); run(2); assert(peek.index() === 0 && peek.souvenirs().length === 0);
 console.log("page ok");

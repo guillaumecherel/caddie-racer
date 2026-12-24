@@ -12,7 +12,7 @@ S.LEVELS.forEach((L, n) => {
     console.log(n + 1, "ghost: left", items.length, "of", L.items.length, out ? "exit in" : "NO EXIT", t.toFixed(1) + "s", log.join(" | "), `end ${c.x.toFixed(0)},${c.y.toFixed(0)}`);
     process.env.TUNE || assert(items.length === 0 && out);
   }
-  const [i1, i2] = L.items, goals = [...({ 5: [[85, 500], i1, [757, 230], i2], 6: [[1275, 230], i1, [500, 160], [800, 480], [327, 605], [60, 560], i2, [327, 400]] }[n] ?? L.items), [L.exit.x, L.exit.y, "exit"]];   // the last floor winds too much for a crow's flight
+  const [i1, i2] = L.items, goals = [...({ 5: [[85, 500], i1, [757, 230], i2], 6: [[1275, 230], ...L.items] }[n] ?? L.items), [L.exit.x, L.exit.y, "exit"]];   // the last floor winds too much for a crow's flight
   // beam search, items in listed order
   const acts = [{ tap: null, held: null }, ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap((d) => [{ tap: d, held: null }, { tap: d, held: d }, { tap: null, held: d }])];
   let beam = [{ c: S.newCart(L), items: [...goals], s: 0 }], done = null;
@@ -50,14 +50,13 @@ S.LEVELS.forEach((L, n) => {
       for (const e of S.step(c, { tap: tap ?? (hold !== null && was === null ? hold : null), held: hold }, segs)) log.push(`${t.toFixed(1)}@${c.x | 0},${c.y | 0}${e.boosted ? "*" : ""}`);
       S.collect(c, items); t += H; was = hold; gone = S.leaves(c, L.exit);
     }
-    console.log(n + 1, "way", way + 1, "press", off, gone ? "out" : "STUCK", "left", items.length, "in", t.toFixed(1) + "s", process.env.TUNE ? log.join(" ") : ""); process.env.TUNE || assert(gone && (way > 0 || items.length === 0));
+    console.log(n + 1, "way", way + 1, "press", off, gone ? "out" : "STUCK", "left", items.length, "in", t.toFixed(1) + "s", process.env.TUNE ? log.join(" ") : ""); process.env.TUNE || assert(gone && (way !== (n === 6 ? 1 : 0) || items.length === 0));
   }
 });
 
-// Level 7: no way around the first rebounds, every aisle open, nothing touches a stack's place
+// Level 7: no way around the first rebounds, every aisle open
 { const L = S.LEVELS[6], segs = S.segmentsOf(L), R = 17, G = 5;      // narrower than the cart: 17 px on each side
   const free = (x, y) => { for (let a = 0; a < 16; a++) if (!segs.inside(x + R * Math.cos(a * Math.PI / 8), y + R * Math.sin(a * Math.PI / 8))) return false; return true; };
   const reach = (closed) => { const seen = new Set(), todo = [[1275, 810]]; while (todo.length) { const [x, y] = todo.pop(), k = x + "," + y; if (seen.has(k) || !free(x, y) || closed(x, y)) continue; seen.add(k); todo.push([x + G, y], [x - G, y], [x, y + G], [x, y - G]); } return seen; };
-  const all = reach(() => false); assert(all.has("300,850") && all.has("940,155") && all.has("180,210"));
-  for (const [x, y] of L.stacks) assert(segs.inside(x - 29, y) && segs.inside(x + 29, y) && segs.inside(x, y - 29) && segs.inside(x, y + 29));
+  const all = reach(() => false); assert(all.has("300,850") && L.items.every(([x, y]) => all.has(`${5 * Math.round(x / 5)},${5 * Math.round(y / 5)}`)));
   assert(!reach((x, y) => x > 1080 && y < 340).has("300,850"), "a way around the top right"); console.log("7 no shortcut"); }

@@ -140,7 +140,7 @@ contrôles donnent une impression de précision, et une petite erreur de timing 
   sortie. Une flèche au sol montre le sens. Les escalators doivent rester petits et discrets. [auteur]
 - Exception : on entre au premier étage par la porte coulissante du magasin, pas par un escalator. [auteur]
   Elle s'ouvre pour laisser passer le caddie puis se referme : ensuite, c'est un mur comme un autre. [agent]
-- Un ou deux articles par étage. Ils remplissent le caddie à l'image et reviennent dans la fin, mais ne changent
+- Un ou deux articles par étage, cinq au dernier. Ils remplissent le caddie à l'image et reviennent dans la fin, mais ne changent
   RIEN au jeu : ni obligatoires, ni plus lourds. [auteur] (Avant, il fallait tout ramasser : abandonné.)
 - Les premiers étages enseignent par l'exemple, avec un fantôme qui montre les touches : accélérer, pivoter,
   rebondir, corriger. Les derniers sont des enchaînements. [auteur]
@@ -151,10 +151,10 @@ contrôles donnent une impression de précision, et une petite erreur de timing 
   fluide ni punchy selon l'auteur : trois rebonds utiles, de longues lignes vides, des culs-de-sac qui arrêtent net.
   RETENU : partir de la LIGNE du caddie, puis poser les rayons là où elle doit rebondir. [agent]
   Ligne principale : gauche, bas-droite, gauche, bas-droite, droite, bas. Deux variantes : bas-gauche au premier mur
-  (par le bout du rayon et l'allée de droite), ou haut au mur de gauche (par la conserve). levels.test.cjs joue les trois
+  (par le bout du rayon et l'allée de droite), ou haut au mur de gauche (par la pièce en haut à gauche). levels.test.cjs joue les trois
   avec des appuis en avance et en retard : si tu déplaces un mur, elles doivent toutes passer.
-- Les pyramides de boîtes (stacks) sont sur ces lignes. On passe au travers sans ralentir : elles volent, tremblement
-  bref et fracas. Du spectacle, pas une règle ; elles montrent aussi le chemin. [agent]
+- Étage 7 : cinq articles, tous sur la ligne principale, dont ils montrent le chemin ; aucun sur les variantes. [auteur]
+  ABANDONNÉ : les pyramides de boîtes à percuter, et l'article du détour en haut à gauche. [auteur]
 - Des solides qui se touchent n'en font qu'un pour les chocs (segmentsOf) : sinon le nez accroche au joint. [agent]
 - Un étage `large` trop petit à l'écran est vu de plus près et la vue suit le caddie ; des pastilles au bord
   montrent les articles et la sortie hors champ. Les autres étages restent visibles en entier. [agent]
@@ -217,12 +217,10 @@ const TUNE = {
   boostMax: 320,      // chained bounces never add up to more than this
   boostTime: 0.9,     // seconds for a boost to fade to about a third
   reach: 48,          // how close the cart must pass to grab an item
-  smash: 56,          // ...and to send a stack of cans flying
 };
 
 // walls: polygon, clockwise on screen (the floor is on the right-hand side of each edge).
 // shelves: solid boxes [x, y, w, h] on the floor, at least 70 thick; or polygons, counterclockwise on screen.
-// stacks: [x, y], pyramids of cans. Not solid: the cart goes through and sends them flying, at no cost.
 // props: solid too, [kind, x, y, w, h, open till?]. Same rule. large: seen closer, the view follows, where the whole
 // would be too small. front: which wall is the shop window, without products.
 // entry, exit: escalators, { x, y } where they cross the wall, dir the way they run (in eighths of a turn, 0 = right).
@@ -273,7 +271,7 @@ const LEVELS = [{
   items: [[420, 345, "cactus"], [400, 112, "banana"]],
 }, {
   floor: "Hypermarché", time: 25, tiles: ["#eceae4", "#dddad1"], large: true, front: 4,
-  hint: { kb: "Lance-toi : rebondis d'un rayon à l'autre, fonce dans les boîtes, sors par la caisse au feu vert.", touch: "Lance-toi : rebondis d'un rayon à l'autre, fonce dans les boîtes, sors par la caisse au feu vert." },
+  hint: { kb: "Lance-toi : rebondis d'un rayon à l'autre, ramasse les courses, sors par la caisse au feu vert.", touch: "Lance-toi : rebondis d'un rayon à l'autre, ramasse les courses, sors par la caisse au feu vert." },
   walls: [[0, 200], [200, 0], [1160, 0], [1380, 220], [1380, 900], [0, 900]],
   shelves: [
     [[360, 0], [360, 470], [671, 470], [440, 239], [440, 0]],      // stops the top aisle, and opens the diagonal one
@@ -285,9 +283,8 @@ const LEVELS = [{
     ["till", 0, 730, 100, 170], ["till", 100, 730, 110, 170, true], ["queue", 370, 640, 71, 260],
     ["till", 441, 730, 160, 170], ["till", 601, 730, 160, 170], ["till", 761, 730, 160, 170], ["till", 921, 730, 159, 170],
   ],
-  stacks: [[720, 157], [953, 370], [697, 381], [600, 605], [190, 605], [318, 400]],
   entry: { x: 1275, y: 900, dir: 6 }, exit: { x: 300, y: 900, dir: 2 },
-  items: [[940, 157, "icecream"], [180, 209, "tin"]],
+  items: [[940, 157, "icecream"], [720, 157, "donut"], [697, 381, "carrot"], [600, 605, "tin"], [190, 605, "soda"]],
 }];
 
 // The cart's hull: circles [forward, side, radius].
@@ -345,13 +342,13 @@ function leaves(cart, exit) {
   return false;
 }
 
-// Takes the items (or stacks) within reach out of the list; returns them.
-function collect(cart, items, reach = TUNE.reach) {
+// Takes the items within reach out of the list; returns them.
+function collect(cart, items) {
   // Nearest point of the way covered by the last step, which may be a jump to a wall
   const dx = cart.x - cart.fromX, dy = cart.y - cart.fromY, long = dx * dx + dy * dy;
   const got = items.filter(([x, y]) => {
     const t = long ? Math.max(0, Math.min(1, ((x - cart.fromX) * dx + (y - cart.fromY) * dy) / long)) : 1;
-    return Math.hypot(x - cart.fromX - dx * t, y - cart.fromY - dy * t) < reach;
+    return Math.hypot(x - cart.fromX - dx * t, y - cart.fromY - dy * t) < TUNE.reach;
   });
   for (const item of got) items.splice(items.indexOf(item), 1);
   return got;
@@ -808,7 +805,7 @@ const Sound = (() => {
     },
     chime(k) {
       if (ctx?.state !== "running") return;
-      const f = 784 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][k % 10] / 12);
+      const f = 784 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 19, 16, 19, 21, 24][k % 15] / 12);
       tone("triangle", ctx.currentTime, f, f, 0.7, 0.22); tone("sine", ctx.currentTime + 0.03, f * 2, f * 2, 0.4, 0.08);
     },
     // START: a siren climbing out of a crash
@@ -836,18 +833,6 @@ const Sound = (() => {
       wobble.playbackRate.setTargetAtTime(0.45 + 1.5 * v, t, 0.08);
       rumble.frequency.setTargetAtTime(160 + 440 * v, t, 0.08);
       whirr.frequency.setTargetAtTime(1100 + 1700 * v, t, 0.08);
-    },
-    // Cans flying: a thump, then tins knocking about at random. Noise, not notes.
-    smash(speed) {
-      if (ctx?.state !== "running") return;
-      const t = ctx.currentTime, force = 0.55 + 0.45 * Math.min(1, speed / 700);
-      tone("sine", t, 120, 40, 0.12, 0.9 * force);
-      burst(crunch, t, "lowpass", 3200, 400, 0.08, 0.6 * force);
-      burst(metal, t, "highpass", 1800, 1200, 0.3, 1.1 * force, 1.2);
-      for (let i = 0, at = t + 0.04; i < 9; i++) {
-        burst(metal, at, "bandpass", 2200 + Math.random() * 2600, 1500, 0.04 + Math.random() * 0.04, 0.6 * force * (1 - i / 11), 1.3 + Math.random() * 0.7);
-        at += 0.025 + Math.random() * 0.02 * (i + 1);
-      }
     },
     // d: 1 = boosted bounce, 0 = plain one.
     bounce(d, impact) {
@@ -889,13 +874,16 @@ const ART = {
   duck: "...kkkk... ..kyyyyk.. ..kykyyk.. kkkyyyyk.. kookyyyk.k .kkyyyykyk .kyyyoyyyk .kyyyyyyyk ..kyyyyyk. ...kkkkk..",
   icecream: "...kkkk... ..kppppk.. .kpwppppk. .kppppppk. .kkkkkkkk. ..kototk.. ..ktotok.. ...kotk... ....kk.... ..........",
   tin: "..kkkkkk.. .kllllllk. .kkkkkkkk. .krrrrrrk. .krwwwwrk. .krwrrwrk. .krwwwwrk. .krrrrrrk. .kllllllk. ..kkkkkk..",
+  donut: ".......... ..kkkkkk.. .kpppwppk. kppbppyppk kpppkkpppk kpypkkpppk kopppppbok .kooooook. ..kkkkkk.. ..........",
+  carrot: "......kk.k .....kggkg ......kggk ...kkkkggk ..koooktk. ..kotook.. .kooook... .koook.... kook...... kk........",
+  soda: "....kk.... ....rr.... ...kwwk... ...knnk... ..knnnnk.. ..krrrrk.. ..kwwwwk.. ..krrrrk.. ..knnnnk.. ..kkkkkk..",
   cactus: "....kk.... ...kgwk... kk.kggk... kgkkggk.kk kggkgwkkgk .kkgggkggk ...kggggk. ..kkkkkkk. ..koooook. ...kkkkk..",
 };
 const pixels = (kind, each) => ART[kind].split(" ").forEach((row, j) => [...row].forEach((p, i) => { if (p !== ".") each(PAINT[p], i, j); }));
 
 // ---------- Title screen: 8-bit scene made of plain rectangles on a small canvas. No DOM. ----------
 const TITLE = { pan: 4, slam: 4.2, ready: 4.6, leap: 0.8, shut: 1.05, open: 1.4 };   // seconds; the last three count from START
-const ENDING = { shots: [{ at: 0, zoom: 1 }, { at: 5, zoom: 0.62 }, { at: 10, zoom: 2.4 }], fin: 15, done: 17.5, glint: 0.7, glintEvery: 0.36 };   // seconds; cuts fall on the bars of the music
+const ENDING = { shots: [{ at: 0, zoom: 1 }, { at: 5, zoom: 0.62 }, { at: 10, zoom: 2.4 }], fin: 15, done: 17.5, glint: 0.7, glintEvery: 0.27 };   // seconds; cuts fall on the bars of the music
 const Title = (() => {
   const SKY = ["#05061a", "#0a0b2a", "#141040", "#241452", "#3d1a63", "#5f2168", "#8a2c62", "#b8434f"];
   const CHROME = ["#ffffff", "#d8f4ff", "#9fe0ff", "#4fb4f5", "#1f6fd0", "#8fd6ff", "#e6fbff"];
@@ -939,7 +927,7 @@ const Title = (() => {
   }
 
   // Where souvenir number k lies in the cart, seen from the side: a first row in the basket, a second heaped on it
-  const heap = (k) => k < 5 ? [6 + k * 5.8, 1 - (k % 2)] : k < 10 ? [8 + (k - 5) * 5.4, -6 - ((k + 1) % 2)] : [12 + (k - 10) * 6.5, -13];
+  const heap = (k) => k < 5 ? [6 + k * 5.8, 1 - (k % 2)] : k < 10 ? [8 + (k - 5) * 5.4, -6 - ((k + 1) % 2)] : [9 + (k - 10) * 5, -13 - (k % 2)];
   function cart(x, y, t, wind, souvenirs = null) {
     // Scarf tied to the handle, torn by the wind
     for (let i = 0; i < 30; i++) {
@@ -1129,7 +1117,7 @@ let state = "ready", elapsed = 0, endedAt = 0;
 // leaving: carried off by the exit escalator; riding: the next floor slides in; ending: on the roof
 let picked = [], arriving = 0, leave = null, ride = null, finale = 0;
 const ARRIVE = 0.6, LEAVE = 0.8, RIDE = 1;
-let ghost = null, marks = [], sparks = [], labels = [], stacks = [], cans = [], shake = 0;
+let ghost = null, marks = [], sparks = [], labels = [];
 
 // --- What the player finished, kept between visits where the browser allows it
 const saved = { last: 0, done: [], souvenirs: {} };
@@ -1156,7 +1144,7 @@ function load(i) {
 }
 function reset() {
   cart = newCart(level); prev = { ...cart }; items = [...level.items]; picked = []; arriving = 0; taps = []; snap = true;
-  state = "ready"; elapsed = 0; marks = []; sparks = []; labels = []; stacks = [...(level.stacks ?? [])]; cans = []; shake = 0;
+  state = "ready"; elapsed = 0; marks = []; sparks = []; labels = [];
   startGhost();
   $("end").hidden = true;
   chips.forEach((b, i) => { b.classList.toggle("done", saved.done.includes(i)); b.setAttribute("aria-current", i === index); });
@@ -1377,7 +1365,7 @@ let scale = 1, ox = 0, oy = 0, dpr = 1, slide = 0;       // slide: how far down 
 // A large floor seen closer: pane is the part of the screen it shows in, spare how far the view can shift each way
 // from the middle, cam where it is now (all in screen px). snap: go there at once.
 const FAR = 0.36, CLOSE = 0.42;
-let pane = null, spare = { x: 0, y: 0 }, cam = { x: 0, y: 0 }, snap = true, joltX = 0, joltY = 0;
+let pane = null, spare = { x: 0, y: 0 }, cam = { x: 0, y: 0 }, snap = true;
 
 function resize() {
   if (titled() || state === "ending") resizeTitle();
@@ -1403,7 +1391,7 @@ function resize() {
 }
 const world = (c) => {
   const at = c === g ? cam : spare;
-  c.setTransform(scale * dpr, 0, 0, scale * dpr, (ox + at.x) * dpr + (c === g ? joltX : 0), (oy + at.y) * dpr + (c === g ? slide + joltY : 0));
+  c.setTransform(scale * dpr, 0, 0, scale * dpr, (ox + at.x) * dpr, (oy + at.y) * dpr + (c === g ? slide : 0));
 };
 const scrolls = () => spare.x > 0 || spare.y > 0;
 // The view follows the cart, a little ahead of it
@@ -1689,7 +1677,7 @@ function drawFlames(x, y, a) {
 }
 
 // Places in the basket, seen from above: a first layer, then a second on top
-const PLACES = [[-13, -7], [0, -7], [13, -6], [-13, 6], [0, 6], [13, 5], [-7, 0], [6, -1], [19, 0], [0, 0], [-15, 1], [9, 1]];
+const PLACES = [[-13, -7], [0, -7], [13, -6], [-13, 6], [0, 6], [13, 5], [-7, 0], [6, -1], [19, 0], [0, 0], [-15, 1], [9, 1], [-6, -10], [7, 10], [21, -8]];
 function drawCart(x, y, a, load = [], handle = "#e2382d") {
   g.save(); g.translate(x, y); g.rotate(a);
   g.fillStyle = "#17323a2e"; g.beginPath(); g.roundRect(-31, -15, 66, 40, 8); g.fill();
@@ -1728,47 +1716,6 @@ function onBounce(e) {
   if (isTouch()) navigator.vibrate?.(Math.round(8 + good * 27));
 }
 
-// Through a pyramid of cans: they fly ahead of the cart, bounce off the walls and stay where they stop.
-function onSmash([x, y]) {
-  const speed = Math.hypot(cart.vx, cart.vy), way = Math.atan2(cart.vy, cart.vx);
-  Sound.smash(speed); shake = calm ? 0 : 1;
-  PYRAMID.forEach(([i, j], n) => {
-    const a = way + (Math.random() - 0.5) * 2.2, v = (0.5 + Math.random() * 0.9) * Math.max(250, speed);
-    cans.push({ x: x + i, y: y + j, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a: Math.random() * 7, spin: (Math.random() - 0.5) * 40, color: CANS[n % CANS.length] });
-  });
-  for (let n = 0; n < 12; n++) { const a = way + (Math.random() - 0.5) * 3, v = 150 + Math.random() * 400; sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, d: 0 }); }
-  if (isTouch()) navigator.vibrate?.(30);
-}
-const CANS = ["#e2382d", "#f2b01e", "#3f8fc4", "#58a55c"];
-const PYRAMID = [[-19, -19], [0, -19], [19, -19], [-19, 0], [0, 0], [19, 0], [-19, 19], [0, 19], [19, 19], [-9.5, -9.5], [9.5, -9.5], [-9.5, 9.5], [9.5, 9.5], [0, 0]];
-function drawStacks() {
-  for (const [x, y] of stacks) {
-    g.fillStyle = "#17323a2e"; g.beginPath(); g.roundRect(x - 27, y - 24, 62, 62, 12); g.fill();
-    PYRAMID.forEach(([i, j], n) => {
-      const r = n < 9 ? 10.5 : n < 13 ? 11 : 12;
-      g.fillStyle = "#17323a"; g.beginPath(); g.arc(x + i, y + j, r, 0, 7); g.fill();
-      g.fillStyle = CANS[n % CANS.length]; g.beginPath(); g.arc(x + i, y + j, r - 1.5, 0, 7); g.fill();
-      g.fillStyle = "#e8eef0"; g.beginPath(); g.arc(x + i, y + j, r - 5, 0, 7); g.fill();
-    });
-  }
-}
-function drawCans(dt) {
-  const keep = Math.exp(-2.6 * dt);
-  for (const k of cans) {
-    if (Math.abs(k.vx) + Math.abs(k.vy) > 8) {
-      const x = k.x + k.vx * dt, y = k.y + k.vy * dt;
-      if (segs.inside(x, k.y)) k.x = x; else k.vx *= -0.6;
-      if (segs.inside(k.x, y)) k.y = y; else k.vy *= -0.6;
-      k.vx *= keep; k.vy *= keep; k.spin *= keep; k.a += k.spin * dt;
-    }
-    g.save(); g.translate(k.x, k.y); g.rotate(k.a);
-    g.fillStyle = "#17323a"; g.fillRect(-10, -7.5, 20, 15);
-    g.fillStyle = "#e8eef0"; g.fillRect(-9, -6.5, 18, 13);
-    g.fillStyle = k.color; g.fillRect(-6, -6.5, 12, 13);
-    g.restore();
-  }
-}
-
 // Wheel marks while the cart drifts sideways
 function addMarks() {
   const c = Math.cos(cart.a), s = Math.sin(cart.a);
@@ -1787,12 +1734,7 @@ function draw(t, dt) {
     g.fillStyle = "#17323a"; g.fillRect(0, slide, canvas.width, canvas.height);
     g.beginPath(); g.rect(pane.x * dpr, pane.y * dpr + slide, pane.w * dpr, pane.h * dpr); g.clip();
   } else cam.x = cam.y = 0;
-  if (shake > 0) {                           // a jolt, two or three frames strong
-    const jolt = shake * shake * 7 * dpr;
-    g.fillStyle = "#17323a"; g.fillRect(0, slide, canvas.width, canvas.height);
-    joltX = (Math.random() - 0.5) * 2 * jolt; joltY = (Math.random() - 0.5) * 2 * jolt; shake -= dt * 5;
-  } else joltX = joltY = 0;
-  g.drawImage(still, (cam.x - spare.x) * dpr + joltX, (cam.y - spare.y) * dpr + slide + joltY);
+  g.drawImage(still, (cam.x - spare.x) * dpr, (cam.y - spare.y) * dpr + slide);
   world(g);
   drawOthers();
   if (level.entry.door) drawDoor(level.entry, doorOpen()); else drawEscalator(level.entry, false, last / 1000);
@@ -1804,7 +1746,6 @@ function draw(t, dt) {
     g.beginPath(); g.moveTo(m.x0, m.y0); g.lineTo(m.x, m.y); g.stroke();
   }
   if (state === "play") drawRoute(x, y);
-  drawCans(dt); drawStacks();
   drawItems(last / 1000);
   if (state === "ready" && ghost && !titled()) drawGhost();
   // Coming in and going out, the cart rides the steps
@@ -1884,7 +1825,6 @@ function frame(now) {
       for (let i = 0; i < 10; i++) sparks.push({ x, y, vx: Math.cos(i * 0.628) * 190, vy: Math.sin(i * 0.628) * 190, life: 1, d: 0 });
     }
     if (got.length) showProgress();
-    for (const stack of collect(cart, stacks, TUNE.smash)) onSmash(stack);
     if (leaves(cart, level.exit)) { takeEscalator(); break; }
     if (elapsed >= level.time) outOfTime();
   }

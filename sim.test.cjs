@@ -73,7 +73,7 @@ let t0 = performance.now(); Snd.unlock(); console.log("sound built in", Math.rou
 for (const d of bufs) assert(d.every((v) => Math.abs(v) <= 1) && d.some((v) => v > 0) && d.some((v) => v < 0));
 const count = (d) => { actx.currentTime += 1; voices = 0; Snd.bounce(d, 300); return voices; };
 assert.deepStrictEqual([-1, 0, .2, .5, 1].map(count), [4, 4, 5, 8, 11]);
-for (const s of [0, 50, 2000]) { Snd.move(s); Snd.smash(s); } Snd.mute(true);
+for (const s of [0, 50, 2000]) Snd.move(s); Snd.mute(true);
 console.log("sound ok, buffers", bufs.map((b) => b.length));
 
 // metal: bright, and no single pitch standing out

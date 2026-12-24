@@ -32,7 +32,7 @@ S.LEVELS.forEach((L, n) => {
   console.log(n + 1, L.floor, "bot:", done?.toFixed(1), "s of", L.time);
   process.env.TUNE || assert(done && done < L.time * 0.65);
   // a player's rhythm: presses around each impact, early or late, then a push along the new lane
-  const chains = { 4: [["left", "down"]], 5: [["up", "right", "up", "left"]], 6: [
+  const chains = { 3: [["left"]], 4: [["left", "down"]], 5: [["up", "right", "up", "left"]], 6: [
     ["left", "downright", "left", "up", "right", "down"], ["left", "downright", "left", "downright", "right", "down"], ["downleft", "left", "down", "left", "downright", "right", "down"]] }[n] ?? [];
   const keys = S.DIRS, none = { tap: null, held: null };
   for (const [way, chain] of chains.entries()) for (const off of [-0.18, -0.12, -0.05, 0.05, 0.1, 0.15]) for (const gap of [0]) {

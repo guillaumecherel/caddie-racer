@@ -145,6 +145,10 @@ contrôles donnent une impression de précision, et une petite erreur de timing 
 - Les premiers étages enseignent par l'exemple, avec un fantôme qui montre les touches : accélérer, pivoter,
   rebondir, corriger. Les derniers sont des enchaînements. [auteur]
 - Le chrono est resté, avec des temps larges ; il s'arrête pendant la pause du rebond. [agent]
+- Étage 3 : rebond sur une paroi à 45°. Étage 4 : la même salle avec une paroi horizontale, pour montrer qu'on peut
+  repartir boosté LE LONG de la paroi. ABANDONNÉ à l'étage 4 : le départ en diagonale. [auteur]
+- Au point de choc, des traits gris montrent les sorties possibles, en vert celle du rebond naturel (puis, pendant la
+  pause, celle qui est choisie [agent]). ABANDONNÉ : la grande flèche de couleur sur la ligne du rebond. [auteur]
 - Étages 1 à 5 : apprendre. Étage 6 : enchaîner. Étage 7 : le premier vrai étage de liberté : grand rectangle,
   rayons, caisses, clients et obstacles. [auteur]
 - ABANDONNÉ à l'étage 7 : le plan-énigme (rayons en grille, allées condamnées, détour par tout le pourtour). Pas assez
@@ -243,18 +247,18 @@ const LEVELS = [{
   demo: [["", 0.7], ["right", 0.9], ["", 0.4], ["up", 2.9], ["", 0.4]],
 }, {
   floor: "Crèmerie", time: 10, tiles: ["#e9eef2", "#d9e2e9"],
-  hint: { kb: "Le caddie rebondit tout seul. Au choc, quand le mur devient vert, tape ←, là où il repart : c'est le boost.", touch: "Le caddie rebondit tout seul. Au choc, quand le mur devient vert, tape à gauche, là où il repart : c'est le boost." },
+  hint: { kb: "Aide-toi des parois pour changer de direction. Appuie sur la direction où tu veux aller au moment du choc pour obtenir un boost.", touch: "Aide-toi des parois pour changer de direction. Appuie sur la direction où tu veux aller au moment du choc pour obtenir un boost." },
   walls: [[0, 0], [500, 0], [800, 300], [800, 800], [0, 800]],
   entry: { x: 670, y: 800, dir: 6 }, exit: { x: 0, y: 212, dir: 4 },
   items: [[400, 212, "cheese"]],
   demo: [["", 0.7], ["up", 0.9], ["", 0.5], ["left", 0.1], ["", 2.6]],
 }, {
-  floor: "Poissonnerie", time: 11, tiles: ["#dcebee", "#c9dfe4"],
-  hint: { kb: "Pars en diagonale en maintenant → et ↑. Au choc, tape ↓ : le caddie repart droit vers le bas.", touch: "Pars en diagonale, en haut à droite. Au choc, tape en bas : le caddie repart droit vers le bas." },
-  walls: [[0, 0], [800, 0], [800, 620], [0, 620]],
-  entry: { x: 0, y: 530, dir: 0 }, exit: { x: 602, y: 620, dir: 2 },
-  items: [[340, 290, "milk"], [602, 300, "fish"]],
-  demo: [["", 0.7], ["upright", 1], ["", 0.85], ["down", 0.1], ["", 1.9]],
+  floor: "Poissonnerie", time: 10, tiles: ["#dcebee", "#c9dfe4"],
+  hint: { kb: "Tu peux aussi repartir le long de la paroi. Au moment du choc, appuie sur ← : le boost t'emmène droit vers la sortie.", touch: "Tu peux aussi repartir le long de la paroi. Au moment du choc, appuie à gauche : le boost t'emmène droit vers la sortie." },
+  walls: [[0, 0], [800, 0], [800, 800], [0, 800]],
+  entry: { x: 670, y: 800, dir: 6 }, exit: { x: 0, y: 44, dir: 4 },
+  items: [[670, 400, "milk"], [330, 40, "fish"]],
+  demo: [["", 0.7], ["up", 0.9], ["", 1], ["left", 0.1], ["", 2.6]],
 }, {
   floor: "Jouets", time: 12, tiles: ["#f3e3e6", "#ead2d8"],
   hint: { kb: "Contourne le grand rayon. À chaque choc, tape la direction de sortie pour garder ta vitesse.", touch: "Contourne le grand rayon. À chaque choc, tape la direction de sortie pour garder ta vitesse." },
@@ -1613,18 +1617,28 @@ function dashes(x, y, dx, dy, length, color, width) {
     g.beginPath(); g.moveTo(qx - dx * 15 - dy * 11, qy - dy * 15 + dx * 11); g.lineTo(qx, qy); g.lineTo(qx - dx * 15 + dy * 11, qy - dy * 15 - dx * 11); g.stroke();
   }
 }
-// The route: the line the cart is on up to the next wall, then the mirror line it would leave on.
+// Every way out of a bounce a press could choose, as short marks around it; `green`: the one that stands out.
+function drawWays(px, py, nx, ny, green) {
+  g.lineCap = "round";
+  for (let w = 0; w < 8; w++) {
+    const wx = Math.cos(w * TUNE.notch), wy = Math.sin(w * TUNE.notch), on = (w - green) % 8 === 0;
+    if (wx * nx + wy * ny < -0.01) continue;
+    g.strokeStyle = on ? boostColor(1) : "#17323a66"; g.lineWidth = on ? 9 : 6;
+    g.beginPath(); g.moveTo(px + wx * 22, py + wy * 22); g.lineTo(px + wx * 62, py + wy * 62); g.stroke();
+  }
+}
+// The route: the line the cart is on up to the next wall, then the ways out, the natural bounce in green.
 // The wall turns green when a press would count. Standing still: the line a push would take.
 function drawRoute(x, y) {
   const speed = Math.hypot(cart.vx, cart.vy), moving = speed > 60;
   const dx = moving ? cart.vx / speed : Math.cos(cart.aim), dy = moving ? cart.vy / speed : Math.sin(cart.aim);
+  if (cart.frozen > 0) return drawWays(cart.x, cart.y, cart.hit.nx, cart.hit.ny, eighth(Math.atan2(cart.vy, cart.vx)));   // being aimed: the way chosen
   const hit = lookAhead(x, y, dx, dy);
   if (!hit) return;
   for (let d = 0; d <= hit.reach; d += 15) if (onExit(level.exit, x + dx * d, y + dy * d)) {      // straight to the way out
     if (moving) dashes(x + dx * 45, y + dy * 45, dx, dy, d - 45, boostColor(1), 5);
     return;
   }
-  if (cart.frozen > 0) return dashes(x + dx * 45, y + dy * 45, dx, dy, Math.max(40, hit.reach - 45), boostColor(1), 7);   // being aimed
   g.strokeStyle = "#17323a55"; g.lineWidth = 5; g.lineCap = "round"; g.setLineDash([2, 14]);
   g.beginPath(); g.moveTo(x + dx * 45, y + dy * 45); g.lineTo(x + dx * Math.max(45, hit.reach), y + dy * Math.max(45, hit.reach)); g.stroke(); g.setLineDash([]);
   if (!moving) return;
@@ -1633,14 +1647,7 @@ function drawRoute(x, y) {
   g.strokeStyle = boostColor(now); g.lineWidth = now ? 16 : 9;
   g.beginPath(); g.moveTo(s.x + s.tx * from, s.y + s.ty * from); g.lineTo(s.x + s.tx * to, s.y + s.ty * to); g.stroke();
   const px = x + dx * hit.reach, py = y + dy * hit.reach, into = dx * s.nx + dy * s.ny, ax = dx - 2 * into * s.nx, ay = dy - 2 * into * s.ny;
-  // Every way out a press could choose
-  g.strokeStyle = "#17323a66"; g.lineWidth = 6; g.lineCap = "round";
-  for (let w = 0; w < 8; w++) {
-    const wx = Math.cos(w * TUNE.notch), wy = Math.sin(w * TUNE.notch);
-    if (wx * s.nx + wy * s.ny > -0.01) { g.beginPath(); g.moveTo(px + wx * 22, py + wy * 22); g.lineTo(px + wx * 62, py + wy * 62); g.stroke(); }
-  }
-  const next = lookAhead(px + s.nx, py + s.ny, ax, ay);
-  dashes(px, py, ax, ay, next ? next.reach : 200, boostColor(now), 5);
+  drawWays(px, py, s.nx, s.ny, eighth(Math.atan2(ay, ax)));
 }
 
 function drawItems(time) {

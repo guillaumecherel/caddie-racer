@@ -13,6 +13,8 @@ const cart = (vx, vy) => ({ ...S.newCart({ start: { x: 0, y: 30, a: 0 } }), vx, 
 // chained boosts: the pushed speed never grows, the borrowed part is capped, then fades
 { const c = cart(0, -400); for (let i = 0; i < 20; i++) { c.tap = { tap: 2, held: 2 }; S.bounce(c, hit); c.vy = -Math.abs(c.vy); c.vx = 0; } near(sp(c), 400 + S.TUNE.boostMax, 1);
   for (let i = 0; i < 480; i++) S.step(c, { tap: null, held: null }, []); assert(sp(c) < 400 && c.boost < 8); }
+// turning without a wall is slower than pushing straight
+{ const gain = (vx, vy) => { const c = cart(vx, vy); for (let i = 0; i < 60; i++) S.step(c, { tap: i ? null : 0, held: 0 }, []); return c.vx - vx; }; const slow = gain(0, 400), turn = S.TUNE.turn; S.TUNE.turn = 1; assert(slow < 0.9 * gain(0, 400)); S.TUNE.turn = turn; }
 // eight directions: a press points the cart there at once
 const none = { tap: null, held: null }, compass = (c) => ((Math.round(c.aim / Math.PI * 4) % 8) + 8) % 8, facing = (a) => S.newCart({ start: { x: 0, y: 0, a: a * Math.PI / 4 } });
 for (let from = 0; from < 8; from++) for (let to = 0; to < 8; to++) { const c = facing(from); S.step(c, { tap: to, held: to }, []); for (let i = 0; i < 40; i++) S.step(c, none, []); assert(compass(c) === to && sp(c) < 1.2 * S.TUNE.thrust * S.TUNE.step); }
@@ -24,13 +26,13 @@ const out = (vx, presses, late = 0) => { const c = cart(vx, -300); S.bounce(c, h
 for (const vx of [300, -300, 0]) for (const d of [0, 1, 2, 3, 4]) for (const late of [0, .15]) assert.strictEqual(out(vx, [[d, d]], late), d * 45);
 assert.deepStrictEqual([out(300, [[6, 6]]), out(-300, [[5, 5]]), out(300, [[2, 2], [4, 3]]), out(300, [[4, 5]]), out(300, [[2, 2], [0, 0]])], [45, 135, 135, 180, 0]);   // 3rd: down, then left with it; 4th: left, up still held
 // pressed up to 0.2 s before the wall: bounced and boosted within that very step
-{ const c = { ...S.newCart({ start: { x: 400, y: 100, a: 0 } }), vx: 0, vy: -500 }, e = S.step(c, { tap: 0, held: 0 }, S.segmentsOf(S.LEVELS[3]));
+{ const c = { ...S.newCart({ start: { x: 400, y: 100, a: 0 } }), vx: 0, vy: -500 }, e = S.step(c, { tap: 0, held: 0 }, S.segmentsOf(S.LEVELS[4]));
   assert(e.length === 1 && e[0].boosted && sp(c) > 700 && Math.round(deg(c)) === 0); near(c.y + c.lagY, 100, 12); }
 // held: pushes at once where it points, and turns while pushing elsewhere; a tap never pushes
 const go = (hold) => { const c = S.newCart({ start: { x: 0, y: 0, a: 0 } }); for (let i = 0; i < 90; i++) S.step(c, { tap: i ? null : hold[0], held: i < hold[1] * 120 ? hold[0] : null }, []); return [Math.round(sp(c) / 10) * 10, Math.round(c.aim / Math.PI * 4)]; };
 console.log("hold right", go([0, 1]), "hold up", go([6, 1]), "tap up", go([6, .1])); assert(go([6, .1])[0] === 0 && go([0, 1])[0] > 200 && go([6, 1])[1] === -2);
 // boosted: time stops, a second press turns again and starts the pause over, then it leaves from the wall itself
-{ const w = S.segmentsOf(S.LEVELS[3]), c = { ...S.newCart({ start: { x: 300, y: 60, a: 0 } }), vx: -300, vy: -300 }, at = [];
+{ const w = S.segmentsOf(S.LEVELS[4]), c = { ...S.newCart({ start: { x: 300, y: 60, a: 0 } }), vx: -300, vy: -300 }, at = [];
   for (let i = 0; i < 80; i++) { S.step(c, { tap: i === 0 ? 2 : i === 18 ? 1 : null, held: null }, w); at.push([c.x, c.y, c.frozen]); }
   const go = at.findIndex(([, , frozen]) => frozen <= 0), off = (c.x - at[go][0]) - (c.y - at[go][1]);
   console.log("frozen for", (go / 120).toFixed(2), "s, then", Math.round(deg(c)), "degrees at", sp(c).toFixed(0), "- off the line by", off.toFixed(1), "px");

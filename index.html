@@ -140,17 +140,24 @@ contrôles donnent une impression de précision, et une petite erreur de timing 
   sortie. Une flèche au sol montre le sens. Les escalators doivent rester petits et discrets. [auteur]
 - Exception : on entre au premier étage par la porte coulissante du magasin, pas par un escalator. [auteur]
   Elle s'ouvre pour laisser passer le caddie puis se referme : ensuite, c'est un mur comme un autre. [agent]
-- Un ou deux articles par étage, cinq au dernier. Ils remplissent le caddie à l'image et reviennent dans la fin, mais ne changent
+- Un ou deux articles par étage, cinq au septième. Ils remplissent le caddie à l'image et reviennent dans la fin, mais ne changent
   RIEN au jeu : ni obligatoires, ni plus lourds. [auteur] (Avant, il fallait tout ramasser : abandonné.)
 - Les premiers étages enseignent par l'exemple, avec un fantôme qui montre les touches : accélérer, pivoter,
   rebondir, corriger. Les derniers sont des enchaînements. [auteur]
 - Le chrono est resté, avec des temps larges ; il s'arrête pendant la pause du rebond. [agent]
-- Étage 3 : rebond sur une paroi à 45°. Étage 4 : la même salle avec une paroi horizontale, pour montrer qu'on peut
-  repartir boosté LE LONG de la paroi. ABANDONNÉ à l'étage 4 : le départ en diagonale. [auteur]
+- Étage 3 : rebond sur une paroi à 45°. Étage 5 : la même salle avec une paroi horizontale, pour montrer qu'on peut
+  repartir boosté LE LONG de la paroi. ABANDONNÉ à cet étage : le départ en diagonale. [auteur]
 - Au point de choc, des traits gris montrent les sorties possibles, en vert celle du rebond naturel (puis, pendant la
-  pause, celle qui est choisie [agent]). ABANDONNÉ : la grande flèche de couleur sur la ligne du rebond. [auteur]
-- Étages 1 à 5 : apprendre. Étage 6 : enchaîner. Étage 7 : le premier vrai étage de liberté : grand rectangle,
-  rayons, caisses, clients et obstacles. [auteur]
+  pause, celle qui est choisie [agent]). ABANDONNÉS : la grande flèche de couleur sur la ligne du rebond, et celle vers la sortie. [auteur]
+- Étages 1 à 5 : apprendre, avec le chemin en pointillés au sol (path). Étage 6 : enchaîner. Étage 7 : le premier
+  vrai étage de liberté : grand rectangle, rayons, caisses, clients et obstacles. Étage 8 : trouver plus rapide que le
+  plus court ; pas un étage d'apprentissage, donc ni pointillés ni fantôme. [auteur]
+- Étage 8, d'après une idée de l'auteur : une salle carrée, sortie à GAUCHE, où un chemin en rebonds (haut, gauche,
+  haut, gauche) est plus rapide que tout trajet sans rebond. Le chrono reste large : on doit pouvoir finir sans le
+  trouver. ABANDONNÉS : la sortie à droite (le direct gagne toujours), un chrono serré, un long rayon qui barre la
+  salle. Deux petits rayons suffisent à casser la diagonale. [auteur] levels.test.cjs vérifie que les rebonds restent
+  plus rapides : à refaire si la poussée, turn ou le boost changent. [agent]
+- Chaque étage a son habillage (theme) : les rayons portent ce que l'étage vend. [auteur]
 - ABANDONNÉ à l'étage 7 : le plan-énigme (rayons en grille, allées condamnées, détour par tout le pourtour). Pas assez
   fluide ni punchy selon l'auteur : trois rebonds utiles, de longues lignes vides, des culs-de-sac qui arrêtent net.
   RETENU : partir de la LIGNE du caddie, puis poser les rayons là où elle doit rebondir. [agent]
@@ -164,6 +171,9 @@ contrôles donnent une impression de précision, et une petite erreur de timing 
   montrent les articles et la sortie hors champ. Les autres étages restent visibles en entier. [agent]
 - Chronos : environ deux fois et demie à quatre fois le temps du fantôme ou du joueur simulé. À refaire si
   l'accélération change. [agent]
+- ABANDONNÉ : un boost au premier appui de chaque étage. [auteur]
+- Tourner sans paroi coûte de l'élan : la poussée est réduite tant que le caddie roule en travers (TUNE.turn). Le but :
+  donner plus d'importance aux rebonds. [auteur]
 - Garde des murs à 0, 45 ou 90 degrés et les articles SUR les lignes de rebond, sinon la lecture se perd.
   Évite les allées trop courtes : si un appui à peine tardif fait tout rater, corrige le niveau, pas le test.
 - Tous les étages sont accessibles sans verrou, pour essayer facilement. [agent]
@@ -205,6 +215,7 @@ const TUNE = {
   step: 1 / 120,
   thrust: 1000,       // push from standstill
   heavyAt: 300,       // speed at which the push is half as effective
+  turn: 0.5,          // share of the push left while the cart still rolls across (or against) the way it pushes: turning without a wall is slow
   drag: 0.22,         // rolling friction (1/s)
   notch: Math.PI / 4, // an eighth of a turn: the eight directions
   spin: 32,           // how fast the cart swings to its new direction (the game already counts it as there)
@@ -230,51 +241,66 @@ const TUNE = {
 // entry, exit: escalators, { x, y } where they cross the wall, dir the way they run (in eighths of a turn, 0 = right).
 // entry.door: the store's sliding door instead of an escalator.
 // items: [x, y, sprite], kept as souvenirs; reaching the exit is what counts.
+// theme: shelf and edge colours, goods on the shelves (sprites; lists of sprites: one list per wall in turn), and
+// the colours of what lies along the walls, for looks only.
+// path: the way to follow, dotted on the floor of the floors that teach.
 // demo: what the ghost cart plays until the player starts, [direction held, seconds].
 const LEVELS = [{
   floor: "Boulangerie", time: 8, tiles: ["#f0e6d2", "#e6d8bd"],
+  theme: { shelf: "#8a5a34", edge: "#d9a566", goods: ["bread", "croissant", "donut"], litter: ["#ffffff"] },
   hint: { kb: "Maintiens → pour rejoindre l'escalator de sortie.", touch: "Maintiens la flèche de droite pour rejoindre l'escalator de sortie." },
   walls: [[0, 0], [800, 0], [800, 260], [0, 260]],
   entry: { x: 0, y: 130, dir: 0, door: true }, exit: { x: 800, y: 130, dir: 0 },
   items: [[430, 130, "bread"]],
+  path: [[88, 130], [800, 130]],
   demo: [["", 0.7], ["right", 2.7], ["", 0.4]],
 }, {
   floor: "Primeurs", time: 11, tiles: ["#e6ecd8", "#d8e2c4"],
+  theme: { shelf: "#4f7a45", edge: "#a5c77c", goods: ["apple", "leek", "tomato", "carrot", "banana"], litter: ["#5f9a4a", "#87b85a"] },
   hint: { kb: "Prends de l'élan vers la droite, puis maintiens ↑ : le caddie tourne et accélère vers le haut.", touch: "Prends de l'élan vers la droite, puis maintiens le haut : le caddie tourne et accélère." },
   walls: [[580, 0], [800, 0], [800, 700], [0, 700], [0, 480], [580, 480]],
   entry: { x: 0, y: 590, dir: 0 }, exit: { x: 700, y: 0, dir: 6 },
   items: [[380, 590, "leek"], [700, 330, "apple"]],
+  path: [[88, 590], [700, 590], [700, 0]],
   demo: [["", 0.7], ["right", 0.9], ["", 0.4], ["up", 2.9], ["", 0.4]],
 }, {
   floor: "Crèmerie", time: 10, tiles: ["#e9eef2", "#d9e2e9"],
+  theme: { shelf: "#7fa9bf", edge: "#e4f4fa", goods: ["cheese", "milk", "egg", "yogurt"], litter: ["#ffffff"] },
   hint: { kb: "Aide-toi des parois pour changer de direction. Appuie sur la direction où tu veux aller au moment du choc pour obtenir un boost.", touch: "Aide-toi des parois pour changer de direction. Appuie sur la direction où tu veux aller au moment du choc pour obtenir un boost." },
   walls: [[0, 0], [500, 0], [800, 300], [800, 800], [0, 800]],
   entry: { x: 670, y: 800, dir: 6 }, exit: { x: 0, y: 212, dir: 4 },
   items: [[400, 212, "cheese"]],
+  path: [[670, 712], [670, 212], [0, 212]],
   demo: [["", 0.7], ["up", 0.9], ["", 0.5], ["left", 0.1], ["", 2.6]],
 }, {
-  floor: "Poissonnerie", time: 10, tiles: ["#dcebee", "#c9dfe4"],
-  hint: { kb: "Tu peux aussi repartir le long de la paroi. Au moment du choc, appuie sur ← : le boost t'emmène droit vers la sortie.", touch: "Tu peux aussi repartir le long de la paroi. Au moment du choc, appuie à gauche : le boost t'emmène droit vers la sortie." },
-  walls: [[0, 0], [800, 0], [800, 800], [0, 800]],
-  entry: { x: 670, y: 800, dir: 6 }, exit: { x: 0, y: 44, dir: 4 },
-  items: [[670, 400, "milk"], [330, 40, "fish"]],
-  demo: [["", 0.7], ["up", 0.9], ["", 1], ["left", 0.1], ["", 2.6]],
-}, {
   floor: "Jouets", time: 12, tiles: ["#f3e3e6", "#ead2d8"],
+  theme: { shelf: "#b8698c", edge: "#f6c3d6", goods: ["bear", "duck", "ball", "car"], litter: ["#e2382d", "#3f8fc4", "#f2b01e", "#58a55c"] },
   hint: { kb: "Contourne le grand rayon. À chaque choc, tape la direction de sortie pour garder ta vitesse.", touch: "Contourne le grand rayon. À chaque choc, tape la direction de sortie pour garder ta vitesse." },
   walls: [[220, 0], [580, 0], [800, 220], [800, 800], [0, 800], [0, 220]],
   shelves: [[270, 310, 260, 490]],
   entry: { x: 670, y: 800, dir: 6 }, exit: { x: 131, y: 800, dir: 2 },
   items: [[400, 136, "bear"], [131, 480, "duck"]],
+  path: [[670, 712], [670, 136], [131, 136], [131, 800]],
+}, {
+  floor: "Poissonnerie", time: 10, tiles: ["#dcebee", "#c9dfe4"],
+  theme: { shelf: "#4f8ea6", edge: "#e2f7fc", goods: ["fish", "crab", "shrimp"], litter: ["#8cc8dc", "#ffffff"] },
+  hint: { kb: "Tu peux aussi repartir le long de la paroi. Au moment du choc, appuie sur ← : le boost t'emmène droit vers la sortie.", touch: "Tu peux aussi repartir le long de la paroi. Au moment du choc, appuie à gauche : le boost t'emmène droit vers la sortie." },
+  walls: [[0, 0], [800, 0], [800, 800], [0, 800]],
+  entry: { x: 670, y: 800, dir: 6 }, exit: { x: 0, y: 44, dir: 4 },
+  items: [[670, 400, "crab"], [330, 40, "fish"]],
+  path: [[670, 712], [670, 40], [0, 40]],
+  demo: [["", 0.7], ["up", 0.9], ["", 1], ["left", 0.1], ["", 2.6]],
 }, {
   floor: "Jardinerie", time: 18, tiles: ["#e2e6d6", "#d2d8c0"],
+  theme: { shelf: "#6b5138", edge: "#a98458", goods: ["cactus", "flower", "pot"], litter: ["#7d9a4a", "#f2a7a0", "#8a6a44"] },
   hint: { kb: "Trouve l'enchaînement : à chaque choc, tape la direction où tu veux partir.", touch: "Trouve l'enchaînement : à chaque choc, tape la direction où tu veux partir." },
   walls: [[0, 0], [700, 0], [800, 100], [800, 800], [150, 800], [0, 650]],
   shelves: [[0, 230, 560, 70], [240, 500, 560, 70]],
   entry: { x: 800, y: 685, dir: 4 }, exit: { x: 0, y: 112, dir: 4 },
-  items: [[420, 345, "cactus"], [400, 112, "banana"]],
+  items: [[420, 345, "cactus"], [400, 112, "flower"]],
 }, {
   floor: "Hypermarché", time: 25, tiles: ["#eceae4", "#dddad1"], large: true, front: 4,
+  theme: { shelf: "#46545f", edge: "#aebcc4", goods: [["icecream", "yogurt", "milk"], ["bread", "donut", "croissant"], ["apple", "carrot", "tomato", "leek"], ["tin", "soda", "box"], ["bear", "ball", "car"], ["fish", "crab", "cheese"]], litter: ["#ffffff"] },
   hint: { kb: "Lance-toi : rebondis d'un rayon à l'autre, ramasse les courses, sors par la caisse au feu vert.", touch: "Lance-toi : rebondis d'un rayon à l'autre, ramasse les courses, sors par la caisse au feu vert." },
   walls: [[0, 200], [200, 0], [1160, 0], [1380, 220], [1380, 900], [0, 900]],
   shelves: [
@@ -289,6 +315,15 @@ const LEVELS = [{
   ],
   entry: { x: 1275, y: 900, dir: 6 }, exit: { x: 300, y: 900, dir: 2 },
   items: [[940, 157, "icecream"], [720, 157, "donut"], [697, 381, "carrot"], [600, 605, "tin"], [190, 605, "soda"]],
+}, {
+  floor: "Épicerie", time: 8, tiles: ["#f1e8d4", "#e7dabb"],
+  theme: { shelf: "#7a5230", edge: "#cf9f63", goods: ["honey", "tin", "soda", "box"], litter: ["#b98d4e", "#8f6a3a"] },
+  hint: { kb: "Le plus court n'est pas le plus rapide : rebondis sur les caisses et les rayons pour garder ton élan.", touch: "Le plus court n'est pas le plus rapide : rebondis sur les caisses et les rayons pour garder ton élan." },
+  walls: [[0, 0], [900, 0], [900, 900], [0, 900]],
+  shelves: [[307, 577, 90, 200], [270, 280, 90, 240]],
+  props: [["crate", 625, 569, 90, 90], ["crate", 385, 79, 90, 90]],
+  entry: { x: 670, y: 900, dir: 6 }, exit: { x: 0, y: 202, dir: 4 },
+  items: [[430, 450, "honey"]],
 }];
 
 // The cart's hull: circles [forward, side, radius].
@@ -374,7 +409,7 @@ function towards(from, to) {
   const gap = (((to - from) % 8) + 8) % 8;
   return gap === 4 ? null : Math.sign(gap > 4 ? gap - 8 : gap);
 }
-// Deepest overlap of the cart with one wall, or null.
+// Deepest overlap of the cart with one wall, or null. Deeper than 24 px, it came in by another side: small boxes need that.
 function contact(cart, s) {
   const c = Math.cos(cart.a), n = Math.sin(cart.a);
   let best = null;
@@ -389,7 +424,7 @@ function contact(cart, s) {
       nx = ex / d; ny = ey / d; dist = d;
     }
     const depth = r - dist;
-    if (depth > 0 && depth < 60 && (!best || depth > best.depth)) best = { nx, ny, depth, x: px - nx * dist, y: py - ny * dist };
+    if (depth > 0 && dist > -24 && (!best || depth > best.depth)) best = { nx, ny, depth, x: px - nx * dist, y: py - ny * dist };
   }
   return best;
 }
@@ -484,9 +519,10 @@ function step(cart, input, segs) {
     for (const s of segs) { const hit = contact(cart, s); if (hit) { cart.x += hit.nx * hit.depth; cart.y += hit.ny * hit.depth; } }   // room for the turning nose
     return events;
   }
-  const push = cart.pushing * TUNE.thrust / (1 + Math.hypot(cart.vx, cart.vy) / TUNE.heavyAt);
+  const ax = Math.cos(cart.aim), ay = Math.sin(cart.aim), rolling = Math.hypot(cart.vx, cart.vy);
+  const along = rolling < 60 ? 1 : Math.max(0, (cart.vx * ax + cart.vy * ay) / rolling);      // 1 = pushed the way it rolls
+  const push = cart.pushing * TUNE.thrust * (TUNE.turn + (1 - TUNE.turn) * along) / (1 + rolling / TUNE.heavyAt);
   const keep = Math.exp(-TUNE.drag * dt);
-  const ax = Math.cos(cart.aim), ay = Math.sin(cart.aim);
   if (cart.pushing) {                        // the path settles on the line the cart points along
     const drift = (cart.vy * ax - cart.vx * ay) * (1 - Math.exp(-TUNE.side * dt));
     cart.vx += ay * drift; cart.vy -= ax * drift;
@@ -809,7 +845,7 @@ const Sound = (() => {
     },
     chime(k) {
       if (ctx?.state !== "running") return;
-      const f = 784 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 19, 16, 19, 21, 24][k % 15] / 12);
+      const f = 784 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 19, 16, 14, 16, 19, 24][k % 16] / 12);
       tone("triangle", ctx.currentTime, f, f, 0.7, 0.22); tone("sine", ctx.currentTime + 0.03, f * 2, f * 2, 0.4, 0.08);
     },
     // START: a siren climbing out of a crash
@@ -878,16 +914,28 @@ const ART = {
   duck: "...kkkk... ..kyyyyk.. ..kykyyk.. kkkyyyyk.. kookyyyk.k .kkyyyykyk .kyyyoyyyk .kyyyyyyyk ..kyyyyyk. ...kkkkk..",
   icecream: "...kkkk... ..kppppk.. .kpwppppk. .kppppppk. .kkkkkkkk. ..kototk.. ..ktotok.. ...kotk... ....kk.... ..........",
   tin: "..kkkkkk.. .kllllllk. .kkkkkkkk. .krrrrrrk. .krwwwwrk. .krwrrwrk. .krwwwwrk. .krrrrrrk. .kllllllk. ..kkkkkk..",
+  honey: "..kkkkkk.. .kddddddk. ..kkkkkk.. .kyyyyyyk. kywyyyyyok kyywwwwyok kyywrrwyok kyywwwwyok .kyyyyook. ..kkkkkk..",
   donut: ".......... ..kkkkkk.. .kpppwppk. kppbppyppk kpppkkpppk kpypkkpppk kopppppbok .kooooook. ..kkkkkk.. ..........",
   carrot: "......kk.k .....kggkg ......kggk ...kkkkggk ..koooktk. ..kotook.. .kooook... .koook.... kook...... kk........",
   soda: "....kk.... ....rr.... ...kwwk... ...knnk... ..knnnnk.. ..krrrrk.. ..kwwwwk.. ..krrrrk.. ..knnnnk.. ..kkkkkk..",
+  croissant: ".......... ...kkkk... ..kootok.. .kotooook. kotokkkook kook...kok kok.....kk .k........ .......... ..........",
+  tomato: ".....g.... ..kkgkgk.. .krrggrrk. krwrrrrrrk krwrrrrrrk krrrrrrrdk krrrrrrddk .krrrrddk. ..kkkkkk.. ..........",
+  egg: "...kkkk... ..kwwwwk.. .kwwwwwwk. .kwwwwwwk. kwwwwwwwwk kwwwwwwwlk kwwwwwwwlk .kwwwwllk. ..kkkkkk.. ..........",
+  yogurt: ".......... .kkkkkkkk. .kllllllk. .kkkkkkkk. .kwwwwwwk. .kwprrpwk. ..kwrrwk.. ..kwwwwk.. ..kwwwwk.. ...kkkk...",
+  ball: "...kkkk... ..kwwrrk.. .kwwwrrrk. kbwwwrrryk kbbwwrryyk kbbbkkyyyk kbbbggyyyk .kbggggyk. ..kggggk.. ...kkkk...",
+  car: ".......... ..kkkkk... .kllkllk.. .kllkllkk. krrrrrrrrk krrrrrrryk krrrrrrrrk kkkkkkkkkk .kwk..kwk. ..k....k..",
+  crab: "kk......kk krk....krk kr.k..k.rk .krkkkkrk. ..krrrrk.. .krkrrkrk. krrrrrrrrk .krrddrrk. k.kkkkkk.k k.k....k.k",
+  shrimp: ".......... ...kkkkk.. ..kppppwk. .kpokkkkkk .kpk...... .kopk..... ..kppkk... ...kkopk.. ....kppk.. .....kk...",
+  flower: "...kkkk... .kkppppkk. kppkyykppk kppkyykppk .kkppppkk. ...kkkk... ....gg.g.. ..g.ggg... ...ggg.... ....gg....",
+  pot: "...g..g... ..gg.gg... ...gggg... ....gg.... .kkkkkkkk. .kooooook. ..knnnnk.. ..knnnnk.. ..knnnnk.. ...kkkk...",
+  box: ".kkkkkkkk. .kyyyyyyk. .kyrrrryk. .kyrwwryk. .kyrrrryk. .kyyyyyyk. .kooooook. .kooooook. .kooooook. .kkkkkkkk.",
   cactus: "....kk.... ...kgwk... kk.kggk... kgkkggk.kk kggkgwkkgk .kkgggkggk ...kggggk. ..kkkkkkk. ..koooook. ...kkkkk..",
 };
 const pixels = (kind, each) => ART[kind].split(" ").forEach((row, j) => [...row].forEach((p, i) => { if (p !== ".") each(PAINT[p], i, j); }));
 
 // ---------- Title screen: 8-bit scene made of plain rectangles on a small canvas. No DOM. ----------
 const TITLE = { pan: 4, slam: 4.2, ready: 4.6, leap: 0.8, shut: 1.05, open: 1.4 };   // seconds; the last three count from START
-const ENDING = { shots: [{ at: 0, zoom: 1 }, { at: 5, zoom: 0.62 }, { at: 10, zoom: 2.4 }], fin: 15, done: 17.5, glint: 0.7, glintEvery: 0.27 };   // seconds; cuts fall on the bars of the music
+const ENDING = { shots: [{ at: 0, zoom: 1 }, { at: 5, zoom: 0.62 }, { at: 10, zoom: 2.4 }], fin: 15, done: 17.5, glint: 0.7, glintEvery: 0.25 };   // seconds; cuts fall on the bars of the music
 const Title = (() => {
   const SKY = ["#05061a", "#0a0b2a", "#141040", "#241452", "#3d1a63", "#5f2168", "#8a2c62", "#b8434f"];
   const CHROME = ["#ffffff", "#d8f4ff", "#9fe0ff", "#4fb4f5", "#1f6fd0", "#8fd6ff", "#e6fbff"];
@@ -931,7 +979,7 @@ const Title = (() => {
   }
 
   // Where souvenir number k lies in the cart, seen from the side: a first row in the basket, a second heaped on it
-  const heap = (k) => k < 5 ? [6 + k * 5.8, 1 - (k % 2)] : k < 10 ? [8 + (k - 5) * 5.4, -6 - ((k + 1) % 2)] : [9 + (k - 10) * 5, -13 - (k % 2)];
+  const heap = (k) => k < 5 ? [6 + k * 5.8, 1 - (k % 2)] : k < 10 ? [8 + (k - 5) * 5.4, -6 - ((k + 1) % 2)] : [8 + (k - 10) * 4.6, -13 - (k % 2)];
   function cart(x, y, t, wind, souvenirs = null) {
     // Scarf tied to the handle, torn by the wind
     for (let i = 0; i < 30; i++) {
@@ -1125,9 +1173,9 @@ let ghost = null, marks = [], sparks = [], labels = [];
 
 // --- What the player finished, kept between visits where the browser allows it
 const saved = { last: 0, done: [], souvenirs: {} };
-try { Object.assign(saved, JSON.parse(localStorage.getItem("caddie-racer-3"))); } catch {}
+try { Object.assign(saved, JSON.parse(localStorage.getItem("caddie-racer-4"))); } catch {}
 if (!LEVELS[saved.last]) saved.last = 0;
-const save = () => { try { localStorage.setItem("caddie-racer-3", JSON.stringify(saved)); } catch {} };
+const save = () => { try { localStorage.setItem("caddie-racer-4", JSON.stringify(saved)); } catch {} };
 
 // --- Levels
 const seconds = (s) => Math.max(0, s).toFixed(1).replace(".", ",");
@@ -1429,35 +1477,53 @@ function drawStill(c) {
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.fillStyle = "#17323a"; c.fillRect(0, 0, still.width, still.height);
   world(c);
-  // Shelves of products behind every wall
-  const colors = ["#e2382d", "#f2b01e", "#3f8fc4", "#f4efe2", "#58a55c", "#e87f3a", "#8d5a97"];
+  // Shelves behind every wall, filled with what the floor sells: sprites, always upright
+  const { shelf: board, edge, goods, litter } = level.theme;
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  c.fillStyle = "#0e2329";
-  for (const shelf of level.shelves ?? []) { c.beginPath(); for (const [x, y] of outline(shelf)) c.lineTo(x, y); c.fill(); }
+  const sprite = (kind, x, y, px) => pixels(kind, (color, i, j) => { c.fillStyle = color; c.fillRect(x + (i - 5) * px, y + (j - 5) * px, px * 1.06, px * 1.06); });
   const solid = new Path2D(); (level.shelves ?? []).map(outline).forEach((poly) => { poly.forEach(([x, y], i) => i ? solid.lineTo(x, y) : solid.moveTo(x, y)); solid.closePath(); });
+  c.fillStyle = board; c.fill(solid);
   segs.forEach((s, n) => {
-    if (s.prop || (s.shelf && s.len < 100)) return;     // shelf ends
+    if (s.prop) return;
     if (n === level.front) return shopFront(c, s);
     c.save(); if (s.shelf) c.clip(solid);               // nothing sticks out of a pointed end
-    c.transform(s.tx, s.ty, s.nx, s.ny, s.x, s.y);
-    c.fillStyle = "#0e2329"; if (!s.shelf) c.fillRect(0, -SHELF + 2, s.len, SHELF);
-    for (let x = 4; x < s.len - 12;) {
-      const w = Math.min(s.len - 4 - x, 12 + rnd() * 16), h = 14 + rnd() * 9;
-      c.fillStyle = colors[Math.floor(rnd() * colors.length)];
-      c.fillRect(x, -7 - h, w - 2, h);
-      x += w;
+    c.save(); c.transform(s.tx, s.ty, s.nx, s.ny, s.x, s.y);
+    c.fillStyle = board; if (!s.shelf) c.fillRect(0, -SHELF + 2, s.len, SHELF);
+    c.fillStyle = edge; c.fillRect(0, -8, s.len, 8);
+    c.fillStyle = "#ffffff"; for (let x = 20; x < s.len - 16; x += 52) c.fillRect(x, -7, 11, 5);      // price tags
+    c.restore();
+    const kinds = Array.isArray(goods[0]) ? goods[n % goods.length] : goods, from = s.shelf ? 34 : 15, room = s.len - 2 * from;
+    if (s.len >= 100) for (let k = 0, count = Math.floor(room / 25); k <= count; k++) {
+      const at = from + room * k / count;
+      if (rnd() > 0.06) sprite(kinds[Math.floor(rnd() * kinds.length)], s.x + s.tx * at - s.nx * 21, s.y + s.ty * at - s.ny * 21, 2.2);
     }
     c.restore();
   });
+  for (const shelf of level.shelves ?? []) if (shelf[2] >= 200 && shelf[3] >= 200) {      // room for a giant one
+    const [x, y, w, h] = shelf; block(c, edge, x + 46, y + 46, w - 92, h - 92, 14); sprite(goods.flat()[0], x + w / 2, y + h / 2, (Math.min(w, h) - 120) / 10);
+  }
   // Tiled floor
   c.save(); floorPath(c); c.clip("evenodd");
   c.fillStyle = level.tiles[0]; c.fillRect(box.x, box.y, box.w, box.h);
   c.fillStyle = level.tiles[1];
   for (let y = 0; y * 50 < box.h; y++) for (let x = y % 2; x * 50 < box.w; x += 2) c.fillRect(box.x + x * 50, box.y + y * 50, 50, 50);
   c.restore();
+  // Flour, leaves, drops: a little of it along the walls, never where it could be taken for something to avoid
+  c.save(); floorPath(c); c.clip("evenodd"); c.globalAlpha = 0.5;
+  for (let k = 0, tries = 0; k < 26 && tries < 600; tries++) {
+    const x = box.x + rnd() * box.w, y = box.y + rnd() * box.h, a = rnd() * 7, size = 3 + rnd() * 4;
+    if (!segs.inside(x, y) || [[60, 0], [-60, 0], [0, 60], [0, -60]].every(([dx, dy]) => segs.inside(x + dx, y + dy))) continue;
+    c.fillStyle = litter[k++ % litter.length]; c.beginPath(); c.ellipse(x, y, size, size * 0.55, a, 0, 7); c.fill();
+  }
+  c.restore();
   floorPath(c); c.strokeStyle = "#8fa3a8"; c.lineWidth = 5; c.lineJoin = "round"; c.stroke();
   for (const [kind, x, y, w, h, open] of level.props ?? []) PROPS[kind]?.(c, x, y, w, h, open);
+  if (level.path) {                          // painted dots, short of the exit's steps
+    c.strokeStyle = "#2f7fb8b0"; c.lineWidth = 9; c.lineCap = c.lineJoin = "round"; c.setLineDash([0.1, 24]);
+    const { x, y, dir } = level.exit, end = [x - Math.cos(dir * TUNE.notch) * 40, y - Math.sin(dir * TUNE.notch) * 40];
+    c.beginPath(); [...level.path.slice(0, -1), end].forEach(([px, py], i) => i ? c.lineTo(px, py) : c.moveTo(px, py)); c.stroke(); c.setLineDash([]);
+  }
   floorArrow(c, level.entry, 148, "#17323a"); floorArrow(c, level.exit, -92, "#17323a");
 }
 // The street side: panes of glass instead of products
@@ -1485,6 +1551,13 @@ function carton(c, x, y, w, h, a = 0) {
   c.restore();
 }
 const PROPS = {
+  // A wooden crate, solid: something to bounce on
+  crate(c, x, y, w, h) {
+    shade(c, x, y, w, h); block(c, "#7a4e2c", x, y, w, h, 4); block(c, "#c9955a", x + 4, y + 4, w - 8, h - 8, 2);
+    c.fillStyle = "#a8763e"; for (let j = 20; j < h - 8; j += 18) c.fillRect(x + 4, y + j, w - 8, 3);
+    for (const [color, width] of [["#7a4e2c", 13], ["#ead1a4", 8]]) { c.strokeStyle = color; c.lineWidth = width; c.lineCap = "butt"; c.beginPath(); c.moveTo(x + 9, y + 9); c.lineTo(x + w - 9, y + h - 9); c.moveTo(x + w - 9, y + 9); c.lineTo(x + 9, y + h - 9); c.stroke(); }
+    c.strokeStyle = "#7a4e2c"; c.lineWidth = 5; c.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5);
+  },
   // A till: the belt on the lane side, the cashier behind it, a light that says whether it is open
   till(c, x, y, w, h, open) {
     shade(c, x, y, w, h); block(c, "#7f9097", x, y, w, h, 8); block(c, "#dfe6e8", x + 4, y + 4, w - 8, h - 8, 6);
@@ -1607,16 +1680,6 @@ function lookAhead(x, y, dx, dy) {
   }
   return hit;
 }
-function dashes(x, y, dx, dy, length, color, width) {
-  if (length < 20) return;
-  const qx = x + dx * length, qy = y + dy * length;
-  g.lineCap = g.lineJoin = "round";
-  for (const [c, w] of [["#17323a", width + 4], [color, width]]) {
-    g.strokeStyle = c; g.lineWidth = w;
-    g.setLineDash([12, 13]); g.beginPath(); g.moveTo(x, y); g.lineTo(qx, qy); g.stroke(); g.setLineDash([]);
-    g.beginPath(); g.moveTo(qx - dx * 15 - dy * 11, qy - dy * 15 + dx * 11); g.lineTo(qx, qy); g.lineTo(qx - dx * 15 + dy * 11, qy - dy * 15 - dx * 11); g.stroke();
-  }
-}
 // Every way out of a bounce a press could choose, as short marks around it; `green`: the one that stands out.
 function drawWays(px, py, nx, ny, green) {
   g.lineCap = "round";
@@ -1635,10 +1698,7 @@ function drawRoute(x, y) {
   if (cart.frozen > 0) return drawWays(cart.x, cart.y, cart.hit.nx, cart.hit.ny, eighth(Math.atan2(cart.vy, cart.vx)));   // being aimed: the way chosen
   const hit = lookAhead(x, y, dx, dy);
   if (!hit) return;
-  for (let d = 0; d <= hit.reach; d += 15) if (onExit(level.exit, x + dx * d, y + dy * d)) {      // straight to the way out
-    if (moving) dashes(x + dx * 45, y + dy * 45, dx, dy, d - 45, boostColor(1), 5);
-    return;
-  }
+  for (let d = 0; d <= hit.reach; d += 15) if (onExit(level.exit, x + dx * d, y + dy * d)) return;      // straight to the way out
   g.strokeStyle = "#17323a55"; g.lineWidth = 5; g.lineCap = "round"; g.setLineDash([2, 14]);
   g.beginPath(); g.moveTo(x + dx * 45, y + dy * 45); g.lineTo(x + dx * Math.max(45, hit.reach), y + dy * Math.max(45, hit.reach)); g.stroke(); g.setLineDash([]);
   if (!moving) return;
@@ -1684,7 +1744,7 @@ function drawFlames(x, y, a) {
 }
 
 // Places in the basket, seen from above: a first layer, then a second on top
-const PLACES = [[-13, -7], [0, -7], [13, -6], [-13, 6], [0, 6], [13, 5], [-7, 0], [6, -1], [19, 0], [0, 0], [-15, 1], [9, 1], [-6, -10], [7, 10], [21, -8]];
+const PLACES = [[-13, -7], [0, -7], [13, -6], [-13, 6], [0, 6], [13, 5], [-7, 0], [6, -1], [19, 0], [0, 0], [-15, 1], [9, 1], [-6, -10], [7, 10], [21, -8], [-9, 9]];
 function drawCart(x, y, a, load = [], handle = "#e2382d") {
   g.save(); g.translate(x, y); g.rotate(a);
   g.fillStyle = "#17323a2e"; g.beginPath(); g.roundRect(-31, -15, 66, 40, 8); g.fill();

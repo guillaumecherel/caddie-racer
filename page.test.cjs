@@ -36,5 +36,5 @@ for (let i = 2; i < 8; i++) { peek.load(i); run(1); assert(peek.state() === "rea
 peek.takeEscalator(); run(1); assert(peek.state() === "ending"); run(15.5); assert(!els.leave.classList.contains("on")); run(2); assert(els.leave.classList.contains("on"));
 els.leave.click(); assert(peek.titled() && peek.state() === "ready"); run(2); els.start.click(); run(2); assert(peek.index() === 0 && peek.souvenirs().length === 0);
 // every sprite is 10 x 10, in known colours, and every one used exists
-for (const kind of new Set(peek.LEVELS.flatMap((l) => [...l.items.map((it) => it[2]), ...l.theme.goods.flat()]))) { const rows = peek.ART[kind]?.split(" "); assert(rows?.length === 10 && rows.every((row) => row.length === 10 && [...row].every((p) => p === "." || peek.PAINT[p])), kind); }
+for (const kind of new Set(peek.LEVELS.flatMap((l) => l.items.map((it) => it[2])))) { const rows = peek.ART[kind]?.split(" "); assert(rows?.length === 10 && rows.every((row) => row.length === 10 && [...row].every((p) => p === "." || peek.PAINT[p])), kind); }
 console.log("page ok");

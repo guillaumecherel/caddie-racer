@@ -33,6 +33,7 @@ S.LEVELS.forEach((L, n) => {
   console.log(n + 1, L.floor, "bot:", done?.toFixed(1), "s of", L.time);
   process.env.TUNE || assert(done && done < L.time * 0.65);
   // a player's rhythm: presses around each impact, early or late, then a push along the new lane
+  // never during the pause of the bounce before: there, by the rules, a press changes that bounce
   const chains = { 3: [["left", "down"]], 4: [["left"]], 5: [["up", "right", "up", "left"]], 6: [
     ["left", "downright", "left", "up", "right", "down"], ["left", "downright", "left", "downright", "right", "down"], ["downleft", "left", "down", "left", "downright", "right", "down"]] }[n] ?? [];
   const keys = S.DIRS, none = { tap: null, held: null };
@@ -40,7 +41,7 @@ S.LEVELS.forEach((L, n) => {
     const c = S.newCart(L), items = [...L.items], log = []; let t = 0, k = 0, plan = [], from = 0, until = 1, last = L.entry.dir, gone = false, was = null;
     while (!gone && t < L.time) {
       if (!plan.length && k < chain.length) {     // sees the wall coming
-        const f = { ...c }; for (let i = 1; i <= 30; i++) if (S.step(f, none, segs).length) { plan = chain[k++].split(" ").map((d, m) => [t + i * H + off + m * gap, keys[d]]); from = Infinity; break; }
+        const f = { ...c }; for (let i = 1; i <= 30; i++) if (S.step(f, none, segs).length) { plan = chain[k++].split(" ").map((d, m) => [Math.max(t + i * H + off, t + c.frozen + H) + m * gap, keys[d]]); from = Infinity; break; }
       }
       let tap = null;
       if (plan.length && t >= plan[0][0]) { last = tap = plan.shift()[1]; if (!plan.length) { from = t + 0.3; until = from + 0.45; } }

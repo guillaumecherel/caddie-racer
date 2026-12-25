@@ -132,8 +132,10 @@ contrôles donnent une impression de précision, et une petite erreur de timing 
   encore quitté le mur. Il reste un seul rattrapage, pour un premier appui juste après le choc.
 - Quand un mur est imminent (wallSoon), un appui ne pivote plus, il sert au rebond. Sinon le nez tourne, la
   coque change de forme et le choc est retardé. Le mur vert à l'écran montre exactement cette fenêtre. [agent]
-- Le boost est TEMPORAIRE et plafonné (boostTime, boostMax), pour éviter l'accélération à l'infini. [auteur]
-  La vitesse « à soi » et la vitesse « empruntée » (cart.boost) sont donc comptées séparément.
+- Le boost est DURABLE et CUMULATIF, sans plafond : chaque rebond boosté ajoute sa vitesse à celle du caddie, pour que
+  les trajectoires à rebonds soient plus intéressantes que les autres. [auteur] Seuls le frottement, les virages sans
+  paroi et les rebonds passifs la reprennent. ABANDONNÉ : le boost temporaire et plafonné (boostTime, boostMax). [auteur]
+  cart.boost ne sert plus qu'aux flammes. Très rapide, le caddie avance par petits pas (hop), sinon il traverse les murs. [agent]
 
 --- LES NIVEAUX
 - Une tour, un centre commercial : un niveau = un étage. Entrée et sortie par escalator, but = atteindre la
@@ -176,6 +178,8 @@ contrôles donnent une impression de précision, et une petite erreur de timing 
 - ABANDONNÉ : un boost au premier appui de chaque étage. [auteur]
 - Tourner sans paroi coûte de l'élan : la poussée est réduite tant que le caddie roule en travers (TUNE.turn). Le but :
   donner plus d'importance aux rebonds. [auteur]
+- Pousser vers l'arrière en diagonale (rouler au nord, presser sud-est) freine en tournant du côté PRESSÉ (l'est). [auteur]
+  Ramener la vitesse sur l'axe du caddie, comme pour les autres virages, le jetait du côté opposé. [agent]
 - Garde des murs à 0, 45 ou 90 degrés et les articles SUR les lignes de rebond, sinon la lecture se perd.
   Évite les allées trop courtes : si un appui à peine tardif fait tout rater, corrige le niveau, pas le test.
 - Tous les étages sont accessibles sans verrou, pour essayer facilement. [agent]
@@ -229,10 +233,9 @@ const TUNE = {
   settle: 0.1,        // the direction held must last this long to count without a press (letting go of two arrows takes a moment)
   pushAfter: 0.12,    // held this long, a direction also pushes (at once when the cart already points there); shorter, it only turns the cart
   catchUp: 28,        // how fast the drawing catches up when the cart jumps to the wall
-  boost: 280,         // speed gained by a press on the bounce
+  boost: 280,         // speed gained by a press on the bounce, for good: chained bounces add up, without limit
   fullImpact: 180,    // softer impacts get a proportionally smaller boost
-  boostMax: 320,      // chained bounces never add up to more than this
-  boostTime: 0.9,     // seconds for a boost to fade to about a third
+  hop: 8,             // longest move between two looks for walls (px)
   reach: 48,          // how close the cart must pass to grab an item
 };
 
@@ -445,7 +448,7 @@ function bounce(cart, hit) {
   if (-vn < 40) return null;                 // leaning on the wall: slides along it
   cart.vx = (cart.vx - vn * hit.nx) * TUNE.bounce; cart.vy = (cart.vy - vn * hit.ny) * TUNE.bounce;
   cart.late = TUNE.late;
-  cart.hit = { x: hit.x, y: hit.y, nx: hit.nx, ny: hit.ny, fromX: cart.x, fromY: cart.y, impact: -vn, speed, own: speed - cart.boost, boosted: false };
+  cart.hit = { x: hit.x, y: hit.y, nx: hit.nx, ny: hit.ny, fromX: cart.x, fromY: cart.y, impact: -vn, speed, boost: cart.boost, boosted: false };
   cart.boost *= TUNE.bounce;
   if (cart.tap !== null) boostBounce(cart, cart.tap);
   return cart.hit;
@@ -453,9 +456,9 @@ function bounce(cart, hit) {
 // The press that turns it into a boost: the speed it came with and more, straight out in the direction pressed.
 // `want`: { tap, held }, the key just pressed and what all the keys held make together.
 function boostBounce(cart, want) {
-  const { hit } = cart, came = hit.speed - hit.own;
-  cart.boost = Math.min(TUNE.boostMax, came + TUNE.boost * (0.4 + 0.6 * Math.min(1, hit.impact / TUNE.fullImpact)));
-  sendTo(cart, eighth(Math.atan2(cart.vy, cart.vx)) * TUNE.notch, hit.own + cart.boost);      // the mirror line, unless a better way is asked for
+  const { hit } = cart, gain = TUNE.boost * (0.4 + 0.6 * Math.min(1, hit.impact / TUNE.fullImpact));
+  cart.boost = hit.boost + gain;             // only for the flames
+  sendTo(cart, eighth(Math.atan2(cart.vy, cart.vx)) * TUNE.notch, hit.speed + gain);      // the mirror line, unless a better way is asked for
   hit.boosted = cart.used = true; cart.late = 0; cart.tap = null; cart.heldFor = 0; cart.frozen = TUNE.freeze;
   jump(cart, hit.fromX, hit.fromY);          // pressed just after the wall: back to it, every way out starts there
   turnOut(cart, want);
@@ -475,7 +478,8 @@ function jump(cart, x, y) {
 }
 // Seconds until the cart hits a wall, if that is soon: from here on, a press is for the bounce and no longer pivots.
 function wallSoon(cart, segs) {
-  for (let t = 0; t <= TUNE.early; t += 1 / 60) {
+  const every = Math.min(1 / 60, TUNE.hop / Math.hypot(cart.vx, cart.vy));
+  for (let t = 0; t <= TUNE.early; t += every) {
     const there = { ...cart, x: cart.x + cart.vx * t, y: cart.y + cart.vy * t };
     if (segs.exit && onExit(segs.exit, there.x, there.y)) return null;
     for (const s of segs) if (cart.vx * s.nx + cart.vy * s.ny < -40 && contact(there, s)) return t;
@@ -526,21 +530,28 @@ function step(cart, input, segs) {
   const keep = Math.exp(-TUNE.drag * dt);
   if (cart.pushing) {                        // the path settles on the line the cart points along
     const drift = (cart.vy * ax - cart.vx * ay) * (1 - Math.exp(-TUNE.side * dt));
-    cart.vx += ay * drift; cart.vy -= ax * drift;
+    if (cart.vx * ax + cart.vy * ay >= 0) { cart.vx += ay * drift; cart.vy -= ax * drift; }
+    else {                                   // pointing backwards, that line would throw it to the other side: it only brakes, and the push turns it
+      const slower = 1 - Math.abs(drift) / rolling;
+      cart.vx *= slower; cart.vy *= slower;
+    }
   }
   cart.vx = (cart.vx + ax * push * dt) * keep;
   cart.vy = (cart.vy + ay * push * dt) * keep;
-  // The boost from bounces wears off: the cart comes back to the speed it was pushed to.
-  const speed = Math.hypot(cart.vx, cart.vy), fade = Math.min(speed, cart.boost) * (1 - Math.exp(-dt / TUNE.boostTime));
-  if (speed > 0) { cart.vx *= 1 - fade / speed; cart.vy *= 1 - fade / speed; }
-  cart.boost = Math.min(cart.boost, speed) - fade;
-  cart.x += cart.vx * dt; cart.y += cart.vy * dt;
-  for (const s of segs) {
-    const hit = contact(cart, s);
-    if (!hit) continue;
-    cart.x += hit.nx * hit.depth; cart.y += hit.ny * hit.depth;
-    const e = bounce(cart, hit);
-    if (e) events.push(e);
+  // What bounces gave is speed like any other: only friction, turning and plain bounces take it back
+  const speed = Math.hypot(cart.vx, cart.vy);
+  if (speed < rolling) cart.boost *= speed / rolling;
+  // Boosts add up without limit: a fast cart moves in short hops, never through a wall
+  const hops = Math.max(1, Math.ceil(speed * dt / TUNE.hop));
+  for (let k = 0; k < hops && cart.frozen <= 0; k++) {
+    cart.x += cart.vx * dt / hops; cart.y += cart.vy * dt / hops;
+    for (const s of segs) {
+      const hit = contact(cart, s);
+      if (!hit) continue;
+      cart.x += hit.nx * hit.depth; cart.y += hit.ny * hit.depth;
+      const e = bounce(cart, hit);
+      if (e) events.push(e);
+    }
   }
   // Squeezed through a wall between two corners: back where it was, and away from there
   if (segs.inside && !segs.inside(cart.x, cart.y)) { cart.x = cart.fromX; cart.y = cart.fromY; cart.vx *= -0.5; cart.vy *= -0.5; }

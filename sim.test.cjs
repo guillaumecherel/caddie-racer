@@ -7,16 +7,25 @@ const L = S.LEVELS[2], segs = S.segmentsOf(L), sp = (c) => Math.hypot(c.vx, c.vy
 // bounce on the top wall (normal 0,1)
 const hit = { nx: 0, ny: 1, x: 0, y: 0 }, deg = (c) => Math.atan2(c.vy, c.vx) * 180 / Math.PI;
 const near = (a, e, tol = 1e-6) => assert(Math.abs(a - e) < tol, a + " != " + e);
+const none = { tap: null, held: null };
 const cart = (vx, vy) => ({ ...S.newCart({ start: { x: 0, y: 30, a: 0 } }), vx, vy });
 { const c = cart(300, -400); S.bounce(c, hit); near(deg(c), Math.atan2(400, 300) * 180 / Math.PI); near(sp(c), 375); near(c.aim, 0); } // mirror, slower, not turned
 { const c = cart(300, -400); c.tap = { tap: 0, held: 0 }; S.bounce(c, hit); near(sp(c), 780); near(deg(c), 0); near(c.aim, 0); }        // pressed right: faster, to the right
-// chained boosts: the pushed speed never grows, the borrowed part is capped, then fades
-{ const c = cart(0, -400); for (let i = 0; i < 20; i++) { c.tap = { tap: 2, held: 2 }; S.bounce(c, hit); c.vy = -Math.abs(c.vy); c.vx = 0; } near(sp(c), 400 + S.TUNE.boostMax, 1);
-  for (let i = 0; i < 480; i++) S.step(c, { tap: null, held: null }, []); assert(sp(c) < 400 && c.boost < 8); }
+// chained boosts: each adds its full speed to the last, without limit; then only friction slows the cart
+{ const c = cart(0, -400); for (let i = 0; i < 20; i++) { c.tap = { tap: 2, held: 2 }; S.bounce(c, hit); near(sp(c), 400 + (i + 1) * S.TUNE.boost); c.vy = -Math.abs(c.vy); c.vx = 0; }
+  c.frozen = 0; const v = sp(c); for (let i = 0; i < 480; i++) S.step(c, none, []); near(sp(c), v * Math.exp(-S.TUNE.drag * 4), 1e-3); }
+// pressing a backward diagonal: slows down and turns to the side pressed, never the other one, whatever the way it rolls
+for (let d = 0; d < 8; d++) for (const [off, side] of [[3, 1], [-3, -1]]) {
+  const a = d * Math.PI / 4, c = S.newCart({ start: { x: 0, y: 0, a } }), to = (d + off + 8) % 8; c.vx = Math.cos(a) * 600; c.vy = Math.sin(a) * 600;
+  let across = 0, before = 600; const ahead = () => c.vx * Math.cos(a) + c.vy * Math.sin(a);
+  for (let i = 0; i < 240; i++) { S.step(c, { tap: i ? null : to, held: to }, []); const now = side * (c.vy * Math.cos(a) - c.vx * Math.sin(a)); assert(now >= across - 1e-9 && ahead() < before); across = now; before = ahead(); }
+  assert(across > 100 && ahead() < 0); }
+// far faster than any chain of boosts: walls still hold
+for (const n of [0, 2, 3, 5, 6, 7]) { const w = S.segmentsOf(S.LEVELS[n]); for (let d = 0; d < 32; d++) { const c = S.newCart(S.LEVELS[n]); c.vx = 9000 * Math.cos(d * Math.PI / 16); c.vy = 9000 * Math.sin(d * Math.PI / 16); for (let i = 0; i < 600; i++) { S.step(c, none, w); assert(w.inside(c.x, c.y)); } } }
 // turning without a wall is slower than pushing straight
 { const gain = (vx, vy) => { const c = cart(vx, vy); for (let i = 0; i < 60; i++) S.step(c, { tap: i ? null : 0, held: 0 }, []); return c.vx - vx; }; const slow = gain(0, 400), turn = S.TUNE.turn; S.TUNE.turn = 1; assert(slow < 0.9 * gain(0, 400)); S.TUNE.turn = turn; }
 // eight directions: a press points the cart there at once
-const none = { tap: null, held: null }, compass = (c) => ((Math.round(c.aim / Math.PI * 4) % 8) + 8) % 8, facing = (a) => S.newCart({ start: { x: 0, y: 0, a: a * Math.PI / 4 } });
+const compass = (c) => ((Math.round(c.aim / Math.PI * 4) % 8) + 8) % 8, facing = (a) => S.newCart({ start: { x: 0, y: 0, a: a * Math.PI / 4 } });
 for (let from = 0; from < 8; from++) for (let to = 0; to < 8; to++) { const c = facing(from); S.step(c, { tap: to, held: to }, []); for (let i = 0; i < 40; i++) S.step(c, none, []); assert(compass(c) === to && sp(c) < 1.2 * S.TUNE.thrust * S.TUNE.step); }
 // letting go of two arrows, one a moment before the other: still on the diagonal; one kept: follows it
 const letGo = (ms) => { const c = facing(7); S.step(c, { tap: 0, held: 7 }, []); for (let i = 0; i < 60; i++) S.step(c, { tap: null, held: 7 }, []); for (let i = 0; i < ms * .12; i++) S.step(c, { tap: null, held: 0 }, []); return compass(c); };

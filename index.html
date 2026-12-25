@@ -18,18 +18,18 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #clock.low{color:#ff8a78}
 #items{display:flex;align-items:center;gap:5px}
 #items svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#levels{display:flex;flex:0 1 auto;min-width:0;gap:6px;pointer-events:auto}
-#levels button{flex:0 1 36px;min-width:0;padding:0;width:36px;height:36px;border:0;border-radius:9px;background:#ffffff1f;color:#fff;font:inherit;cursor:pointer}
+#levels{display:grid;grid-template-columns:repeat(9,minmax(0,36px));gap:4px;pointer-events:auto}
+#levels button{min-width:0;padding:0;height:32px;border:0;border-radius:9px;background:#ffffff1f;color:#fff;font:inherit;cursor:pointer}
 #levels .done{background:#1f7a4c}
 #levels [aria-current=true]{background:#fff;color:#17323a}
-#speed{margin-left:auto;white-space:nowrap;font-size:14px}
+#foot{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-top:4px}
+#speed{white-space:nowrap;font-size:14px}
 #kmh{font-size:20px}
-#hint{margin-top:4px;font-weight:500;font-size:14px;max-width:560px}
+#hint{font-weight:500;font-size:14px;max-width:560px}
 .wide #hud{right:auto;width:var(--side);padding-right:0}
 .wide .row{flex-wrap:wrap}
-.wide #speed{margin-left:0}
-.wide #levels{flex-wrap:wrap}
-.wide #levels button{flex:none}
+.wide #levels{grid-template-columns:repeat(6,minmax(0,36px))}
+.wide #foot{flex-direction:column-reverse}
 #end{position:fixed;inset:0;z-index:1;display:grid;place-items:center;padding:16px;background:#0b1a1f99}
 #end[hidden]{display:none}
 #card{background:#f4efe2;color:#17323a;border-radius:18px;padding:22px 24px;width:min(320px,100%);text-align:center}
@@ -71,8 +71,8 @@ button:focus-visible{outline:3px solid #f2b01e;outline-offset:2px}
 <canvas id="c"></canvas>
 <div id="hud">
   <div class="row"><b id="clock"></b><div id="items" aria-label="Articles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h3l3 11h10l3-8H6"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="16.5" cy="19.5" r="1.5"/></svg><b id="count"></b></div></div>
-  <div class="row"><div id="levels"></div><div id="speed"><b id="kmh">0</b> km/h</div></div>
-  <p id="hint"></p>
+  <div id="levels"></div>
+  <div id="foot"><p id="hint"></p><div id="speed"><b id="kmh">0</b> km/h</div></div>
 </div>
 <div id="bar">
   <button id="home" type="button" aria-label="Retour à l'accueil"><svg viewBox="0 0 24 24"><path d="M4 11.5L12 4l8 7.5M6.5 9.5V20h11V9.5M10 20v-5.5h4V20"/></svg></button>
@@ -184,14 +184,27 @@ contrôles donnent une impression de précision, et une petite erreur de timing 
   Évite les allées trop courtes : si un appui à peine tardif fait tout rater, corrige le niveau, pas le test.
 - Tous les étages sont accessibles sans verrou, pour essayer facilement. [agent]
 
+- Étages 9 à 18 : plus difficiles l'un après l'autre, tout en rebonds et en boosts, avec des obstacles qui bougent. [auteur]
+  9 cheminée en zigzag ; 10 premier obstacle mobile ; 11 rebond SUR un obstacle mobile ; 12 spirale et tiroir ; 13 pans
+  coupés, sortie au centre ; 14 diagonales entre plafond et plancher ; 15 tiroirs ; 16 quatre diagonales d'affilée ;
+  17 réserve ; 18 huit rebonds. Ni pointillés ni fantôme. [agent]
+- Obstacles mobiles (movers) : des murs comme les autres, à bandes jaunes et noires, avec leur trajet au sol. Ils suivent
+  l'horloge du caddie (cart.clock) : immobiles tant que le joueur n'est pas parti et pendant la pause du rebond, donc
+  toujours pareils d'un essai à l'autre, on peut apprendre l'enchaînement. Un mur mobile prévu à l'impact est dessiné en
+  pointillés là où il SERA. Ils laissent toujours 90 px devant eux : rien ne doit jamais écraser le caddie. [agent]
+- Leurs phases sont réglées pour que la ligne principale passe avec des appuis en avance ou en retard, en poussant
+  brièvement ou en gardant la touche enfoncée (levels.test.cjs, qui
+  vérifie aussi qu'aucun trajet sans rebond boosté n'est plus rapide). Si tu bouges un mur, règle la phase à nouveau. [agent]
+
 --- LE SON (tout est synthétisé, aucun fichier)
 - Roulement : doux et un peu rugueux, façon roulement à billes de skate, avec une « roue cassée » en retrait.
   ABANDONNÉS : le claquement seul (fatigant), puis le souffle seul (trop lisse).
 - Rebond : un BRUIT, jamais une note. Métal aigu et sale plaqué contre un mur qui craque, craquements très
   courts, dans l'impact. ABANDONNÉS : l'arpège qui monte (« Mario sous un bloc ») et le métal à partiels
   accordés (trop harmonique, trop propre). sim.test.cjs vérifie qu'aucune fréquence ne domine.
-- Trois musiques distinctes, compositions originales : accueil (héroïque, façon Mega Man), jeu (façon jeu de
-  combat), fin (lente, nostalgique). La musique baisse un instant à chaque choc.
+- Des musiques distinctes, compositions originales : accueil (héroïque, façon Mega Man), jeu (façon jeu de
+  combat), fin (lente, nostalgique). En jeu, elle change tous les 5 étages : combat, latino, japonisante, reggae, toutes
+  8 bits et punchy. [auteur] La musique baisse un instant à chaque choc.
 
 --- L'ACCUEIL ET LA FIN
 - Accueil : la tour défile avec un son qui monte, culmine à l'arrivée au sommet, et la musique éclate. L'écran
@@ -208,7 +221,7 @@ contrôles donnent une impression de précision, et une petite erreur de timing 
 - Quatre scripts : sim (règles, sans DOM, pas fixe de 1/120 s), sound, title (accueil et fin), puis la page.
 - Accélération (TUNE.thrust) : 430 au départ, puis 500 ; 1000 choisi par l'auteur avec le panneau. [auteur]
 - RETIRÉ : le panneau de curseurs en jeu (accélération, boost), une fois ces valeurs choisies. [auteur]
-- Réglages dans TUNE, étages dans LEVELS, notes en clair dans RIFF, THEME, HEROIC, TITLE_SONG et ENDING_SONG.
+- Réglages dans TUNE, étages dans LEVELS, notes en clair dans RIFF, THEME, HEROIC, les *_SONG et ce qui les précède ; rythmes dans BANDS.
 - Tests à côté du fichier, à lancer avec node : sim.test.cjs (règles, son), levels.test.cjs (les fantômes et un
   joueur au timing imprécis finissent les étages), page.test.cjs (parcours complet). shot.cjs dessine
   l'accueil en PNG, ou la fin avec END=1. Les images et le son n'ont pas été vérifiés dans un vrai navigateur
@@ -243,6 +256,8 @@ const TUNE = {
 // shelves: solid boxes [x, y, w, h] on the floor, at least 70 thick; or polygons, counterclockwise on screen.
 // props: solid too, [kind, x, y, w, h, open till?]. Same rule. large: seen closer, the view follows, where the whole
 // would be too small. front: which wall is the shop window, without products.
+// movers: solid boxes that go back and forth, { kind, box: [x, y, w, h], by: [dx, dy], period, phase (0 to 1), rest }. Same rules as
+// shelves, and room for a cart (90) between them and any wall they move towards: nothing may ever crush it.
 // entry, exit: escalators, { x, y } where they cross the wall, dir the way they run (in eighths of a turn, 0 = right).
 // entry.door: the store's sliding door instead of an escalator.
 // items: [x, y, sprite], kept as souvenirs; reaching the exit is what counts.
@@ -328,6 +343,122 @@ const LEVELS = [{
   props: [["crate", 625, 569, 90, 90], ["crate", 385, 79, 90, 90]],
   entry: { x: 670, y: 900, dir: 6 }, exit: { x: 0, y: 202, dir: 4 },
   items: [[430, 450, "honey"]],
+}, {
+  floor: "Surgelés", time: 12, tiles: ["#e4f1f6", "#cfe4ee"], large: true,
+  theme: { shelf: "#1d4e6b", colors: ["#a9e1f5", "#ffffff", "#5fb4e0", "#f28fb1", "#d5f0f5", "#7a8fe0"] },
+  hint: { kb: "Zigzague dans l'allée : à chaque choc, repars en diagonale, de l'autre côté.", touch: "Zigzague dans l'allée : à chaque choc, repars en diagonale, de l'autre côté." },
+  walls: [[0, 0], [420, 0], [420, 1100], [0, 1100]],
+  shelves: [[0, 880, 215, 70], [205, 530, 215, 70], [0, 190, 190, 70]],
+  entry: { x: 0, y: 1020, dir: 0 }, exit: { x: 170, y: 0, dir: 6 },
+  items: [[210, 843, "icepop"], [210, 489, "pizza"]],
+}, {
+  floor: "Boissons", time: 12, tiles: ["#f3e6d8", "#e8d5c0"], large: true,
+  theme: { shelf: "#5a1f2e", colors: ["#c0392b", "#f28c28", "#6fb04a", "#7a2f6e", "#f7c934", "#8fd0c8"] },
+  hint: { kb: "Les chariots à bandes jaunes bougent : ce sont des murs comme les autres. Rien ne démarre avant toi.", touch: "Les chariots à bandes jaunes bougent : ce sont des murs comme les autres. Rien ne démarre avant toi." },
+  walls: [[0, 0], [900, 0], [900, 1200], [0, 1200]],
+  shelves: [[[0, 220], [0, 850], [630, 220]], [[900, 430], [400, 930], [900, 930]]],
+  movers: [
+    { kind: "pallet", box: [640, 430, 80, 80], by: [-120, 0], period: 4, phase: 0.2 },
+  ],
+  entry: { x: 0, y: 110, dir: 0 }, exit: { x: 900, y: 1156, dir: 0 },
+  items: [[660, 317, "juice"], [600, 1165, "banana"]],
+}, {
+  floor: "Papeterie", time: 14, tiles: ["#efeadb", "#e0d8c2"], large: true,
+  theme: { shelf: "#2c3e63", colors: ["#e2382d", "#3f8fc4", "#f7c934", "#ffffff", "#58a55c", "#f2a7c0"] },
+  hint: { kb: "La porte coulissante est un mur aussi : rebondis dessus pour monter, puis fais le tour.", touch: "La porte coulissante est un mur aussi : rebondis dessus pour monter, puis fais le tour." },
+  walls: [[0, 0], [1000, 0], [1000, 800], [0, 800]],
+  shelves: [[0, 590, 800, 70], [640, 420, 80, 170], [270, 0, 70, 190]],
+  movers: [
+    { kind: "gate", box: [650, 130, 60, 380], by: [0, 150], period: 4, phase: 0.15 },
+  ],
+  entry: { x: 0, y: 350, dir: 0 }, exit: { x: 0, y: 756, dir: 4 },
+  items: [[617, 130, "pencil"], [400, 765, "book"]],
+}, {
+  floor: "Bricolage", time: 18, tiles: ["#ebe5da", "#dbd2c1"], large: true,
+  theme: { shelf: "#4a3a20", colors: ["#f28c28", "#8f9ba0", "#c0392b", "#f7c934", "#3f6f9f", "#d9b98a"] },
+  hint: { kb: "Une spirale, un boost à chaque angle. Gare au tiroir près de la sortie.", touch: "Une spirale, un boost à chaque angle. Gare au tiroir près de la sortie." },
+  walls: [[0, 0], [1000, 0], [1000, 1000], [0, 1000]],
+  shelves: [[0, 770, 870, 70], [800, 200, 70, 570], [130, 200, 670, 70], [130, 270, 70, 330]],
+  movers: [
+    { kind: "cleaner", box: [300, 450, 90, 90], by: [290, 0], period: 5.5, phase: 0.35, rest: 0.2 },
+    { kind: "drawer", box: [800, 470, 70, 90], by: [-70, 0], period: 5, phase: 0.94, rest: 0.6 },
+  ],
+  entry: { x: 0, y: 920, dir: 0 }, exit: { x: 200, y: 314, dir: 4 },
+  items: [[500, 33, "hammer"], [767, 640, "paint"]],
+}, {
+  floor: "Luminaires", time: 16, tiles: ["#f5efd9", "#eadfb9"], large: true,
+  theme: { shelf: "#3b2f5a", colors: ["#ffe28a", "#ffb84d", "#ffffff", "#b79af0", "#ff8f6b", "#8fd6ff"] },
+  hint: { kb: "Les pans coupés te renvoient tout seuls. Fais le tour de l'îlot : l'escalator est caché dessous.", touch: "Les pans coupés te renvoient tout seuls. Fais le tour de l'îlot : l'escalator est caché dessous." },
+  walls: [[300, 0], [700, 0], [1000, 300], [1000, 1000], [0, 1000], [0, 300]],
+  shelves: [[[270, 300], [270, 670], [465, 670], [465, 1000], [535, 1000], [535, 670], [730, 670], [730, 300]]],
+  movers: [
+    { kind: "drawer", box: [270, 560, 150, 90], by: [-115, 0], period: 4, phase: 0.14, rest: 0.45 },
+    { kind: "drawer", box: [420, 300, 90, 140], by: [0, -110], period: 4, phase: 0.72, rest: 0.45 },
+  ],
+  entry: { x: 850, y: 1000, dir: 6 }, exit: { x: 420, y: 670, dir: 6 },
+  items: [[500, 195, "bulb"], [270, 967, "lamp"]],
+}, {
+  floor: "Sport", time: 16, tiles: ["#dff0e2", "#c9e2ce"], large: true,
+  theme: { shelf: "#14463a", colors: ["#e2382d", "#ffffff", "#f28c28", "#3f8fc4", "#f7c934", "#58a55c"] },
+  hint: { kb: "Pars en diagonale vers le haut, puis rebondis entre plafond et plancher.", touch: "Pars en diagonale vers le haut, puis rebondis entre plafond et plancher." },
+  walls: [[0, 0], [2000, 0], [2000, 560], [0, 560]],
+  shelves: [[300, 170, 70, 390], [794, 0, 70, 380], [1288, 180, 70, 380], [1787, 0, 70, 380]],
+  movers: [
+    { kind: "robot", box: [560, 385, 80, 80], by: [0, -140], period: 4, phase: 0.34, rest: 0.45 },
+    { kind: "robot", box: [1040, 95, 80, 80], by: [0, 140], period: 6, phase: 0.67, rest: 0.45 },
+    { kind: "robot", box: [1540, 385, 80, 80], by: [0, -140], period: 6, phase: 0.48, rest: 0.45 },
+  ],
+  entry: { x: 0, y: 280, dir: 0 }, exit: { x: 2000, y: 516, dir: 0 },
+  items: [[470, 163, "ball"], [960, 396, "shoe"], [1440, 145, "medal"]],
+}, {
+  floor: "Multimédia", time: 20, tiles: ["#e3e4ef", "#d0d2e4"], large: true,
+  theme: { shelf: "#1c1c3c", colors: ["#5de0e6", "#ff5fa2", "#8d6bf0", "#f7c934", "#ffffff", "#3ddc84"] },
+  hint: { kb: "Des tiroirs s'ouvrent en travers des allées. Garde ton rythme et passe quand ils rentrent.", touch: "Des tiroirs s'ouvrent en travers des allées. Garde ton rythme et passe quand ils rentrent." },
+  walls: [[0, 0], [1200, 0], [1200, 1000], [0, 1000]],
+  shelves: [[0, 250, 960, 120], [240, 620, 960, 120]],
+  movers: [
+    { kind: "drawer", box: [420, 250, 90, 120], by: [0, -110], period: 4, phase: 0.33, rest: 0.5 },
+    { kind: "drawer", box: [560, 620, 90, 120], by: [0, -110], period: 4, phase: 0.07, rest: 0.5 },
+    { kind: "drawer", box: [700, 1000, 90, 120], by: [0, -110], period: 4, phase: 0.45, rest: 0.5 },
+  ],
+  entry: { x: 0, y: 120, dir: 0 }, exit: { x: 1200, y: 956, dir: 0 },
+  items: [[800, 580, "gamepad"], [400, 960, "robot"]],
+}, {
+  floor: "Textile", time: 18, tiles: ["#f4e4ea", "#e8d0da"], large: true,
+  theme: { shelf: "#5a2445", colors: ["#ff8fb8", "#8d5a97", "#f7c934", "#3f8fc4", "#ffffff", "#e87f3a"] },
+  hint: { kb: "La grande cheminée : quatre diagonales d'affilée, entre les chariots.", touch: "La grande cheminée : quatre diagonales d'affilée, entre les chariots." },
+  walls: [[0, 0], [480, 0], [480, 1700], [0, 1700]],
+  shelves: [[0, 1460, 240, 70], [200, 1161, 280, 70], [0, 747, 260, 70], [220, 333, 260, 70]],
+  movers: [
+    { kind: "pallet", box: [90, 925, 80, 80], by: [130, 0], period: 4, phase: 0.39 },
+    { kind: "pallet", box: [310, 520, 80, 80], by: [-130, 0], period: 4, phase: 0.33 },
+  ],
+  entry: { x: 0, y: 1610, dir: 0 }, exit: { x: 330, y: 0, dir: 6 },
+  items: [[320, 1483, "shirt"], [340, 889, "sock"], [130, 465, "hat"]],
+}, {
+  floor: "Entrepôt", time: 24, tiles: ["#e6e3dc", "#d4cfc4"], large: true,
+  theme: { shelf: "#2f3b3f", colors: ["#c9955a", "#a8763e", "#ead1a4", "#7f9097", "#e2382d", "#f2b01e"] },
+  hint: { kb: "Toute la réserve à traverser : longe, plonge en diagonale, remonte, et file vers la sortie.", touch: "Toute la réserve à traverser : longe, plonge en diagonale, remonte, et file vers la sortie." },
+  walls: [[0, 0], [1800, 0], [1800, 1000], [0, 1000]],
+  shelves: [[230, 0, 70, 620], [533, 300, 70, 700], [[640, 0], [1240, 600], [1400, 600], [800, 0]]],
+  movers: [
+    { kind: "pallet", box: [800, 710, 80, 80], by: [330, 0], period: 5, phase: 0.88, rest: 0.25 },
+    { kind: "pallet", box: [1550, 150, 80, 80], by: [0, 290], period: 6, phase: 0.25, rest: 0.25 },
+  ],
+  entry: { x: 130, y: 0, dir: 2 }, exit: { x: 1800, y: 44, dir: 0 },
+  items: [[500, 500, "parcel"], [960, 493, "key"], [1500, 33, "battery"]],
+}, {
+  floor: "Cadeaux", time: 30, tiles: ["#f7e6e3", "#efd1cd"], large: true,
+  theme: { shelf: "#7a1420", colors: ["#f7c934", "#e2382d", "#18914e", "#ffffff", "#3f8fc4", "#ff8fb8"] },
+  hint: { kb: "Le dernier étage : huit rebonds, tous tes boosts. Ne lâche rien.", touch: "Le dernier étage : huit rebonds, tous tes boosts. Ne lâche rien." },
+  walls: [[0, 0], [1800, 0], [1800, 1270], [0, 1270]],
+  shelves: [[0, 1030, 170, 70], [230, 690, 170, 70], [0, 355, 170, 70], [400, 260, 70, 1010], [1430, 770, 370, 70], [1430, 840, 70, 200], [470, 260, 780, 70]],
+  movers: [
+    { kind: "robot", box: [570, 620, 90, 90], by: [620, 0], period: 4, phase: 0.06, rest: 0.25 },
+    { kind: "robot", box: [1280, 400, 90, 90], by: [330, 0], period: 4.5, phase: 0.16, rest: 0.25 },
+  ],
+  entry: { x: 0, y: 1170, dir: 0 }, exit: { x: 1500, y: 884, dir: 4 },
+  items: [[200, 1003, "gift"], [900, 157, "star"], [1162, 762, "balloon"], [1200, 1230, "cake"]],
 }];
 
 // The cart's hull: circles [forward, side, radius].
@@ -346,6 +477,11 @@ function within(poly, x, y) {
   });
   return inside;
 }
+// Where a mover is at a moment: it swings gently from one end to the other; `rest`: share of the swing it stays back for
+function moverBox({ box: [x, y, w, h], by: [dx, dy], period, phase = 0, rest = 0 }, clock) {
+  const k = Math.max(0, (1 - Math.cos((clock / period + phase) * 2 * Math.PI)) / 2 - rest) / (1 - rest);
+  return [x + dx * k, y + dy * k, w, h];
+}
 function segmentsOf(level) {
   const boxes = [...(level.shelves ?? []), ...(level.props ?? []).map((p) => p.slice(1, 5))].map(outline);
   const segs = [level.walls, ...boxes].flatMap((poly, n) => poly.map(([x, y], i) => {
@@ -363,8 +499,17 @@ function segmentsOf(level) {
     Object.assign(segs[i], { x2: o.x2, y2: o.y2, len: segs[i].len + o.len });
   }
   segs.exit = level.exit;
+  // Movers: four edges each, put in place for a moment of the cart's clock
+  const movers = level.movers ?? [], edges = movers.map((m) => segmentsOf({ walls: outline(m.box) }).map((s) => Object.assign(s, { shelf: true, prop: true, mover: m })));
+  for (const four of edges) segs.push(...four);
+  let moment = null;
+  segs.move = (clock) => {
+    if (clock === moment) return;
+    moment = clock;
+    movers.forEach((m, n) => { const poly = outline(moverBox(m, clock)); edges[n].forEach((s, i) => { [s.x, s.y] = poly[i]; [s.x2, s.y2] = poly[(i + 1) % 4]; }); });
+  };
   // Whether a point is on the floor
-  segs.inside = (x, y) => within(level.walls, x, y) && !boxes.some((box) => within(box, x, y));
+  segs.inside = (x, y) => within(level.walls, x, y) && !boxes.some((box) => within(box, x, y)) && !edges.some((four) => within(four.map((s) => [s.x, s.y]), x, y));
   return segs;
 }
 
@@ -372,12 +517,12 @@ function segmentsOf(level) {
 const footOf = ({ x, y, dir }) => ({ x: x + Math.cos(dir * TUNE.notch) * 88, y: y + Math.sin(dir * TUNE.notch) * 88, a: dir * TUNE.notch });
 const newCart = (level) => {
   const start = level.start ?? footOf(level.entry);
-  return { ...start, vx: 0, vy: 0, aim: start.a, boost: 0, hit: null, late: 0, tap: null, heldFor: 0, heldDir: null, heldSame: 0, frozen: 0, used: false, pushing: false, fromX: start.x, fromY: start.y, lagX: 0, lagY: 0 };
+  return { ...start, vx: 0, vy: 0, aim: start.a, boost: 0, hit: null, late: 0, tap: null, heldFor: 0, heldDir: null, heldSame: 0, frozen: 0, used: false, pushing: false, fromX: start.x, fromY: start.y, lagX: 0, lagY: 0, clock: 0, lagClock: 0 };
 };
 // On the steps of the exit?
 function onExit(exit, x, y) {
   const c = Math.cos(exit.dir * TUNE.notch), s = Math.sin(exit.dir * TUNE.notch), along = (x - exit.x) * c + (y - exit.y) * s, across = (y - exit.y) * c - (x - exit.x) * s;
-  return along > -66 && Math.abs(across) < 58;
+  return along > -66 && along < 40 && Math.abs(across) < 58;
 }
 // Whether the last step, which may be a jump, brought the cart to the exit.
 function leaves(cart, exit) {
@@ -448,7 +593,7 @@ function bounce(cart, hit) {
   if (-vn < 40) return null;                 // leaning on the wall: slides along it
   cart.vx = (cart.vx - vn * hit.nx) * TUNE.bounce; cart.vy = (cart.vy - vn * hit.ny) * TUNE.bounce;
   cart.late = TUNE.late;
-  cart.hit = { x: hit.x, y: hit.y, nx: hit.nx, ny: hit.ny, fromX: cart.x, fromY: cart.y, impact: -vn, speed, boost: cart.boost, boosted: false };
+  cart.hit = { x: hit.x, y: hit.y, nx: hit.nx, ny: hit.ny, fromX: cart.x, fromY: cart.y, clock: cart.clock, impact: -vn, speed, boost: cart.boost, boosted: false };
   cart.boost *= TUNE.bounce;
   if (cart.tap !== null) boostBounce(cart, cart.tap);
   return cart.hit;
@@ -460,7 +605,7 @@ function boostBounce(cart, want) {
   cart.boost = hit.boost + gain;             // only for the flames
   sendTo(cart, eighth(Math.atan2(cart.vy, cart.vx)) * TUNE.notch, hit.speed + gain);      // the mirror line, unless a better way is asked for
   hit.boosted = cart.used = true; cart.late = 0; cart.tap = null; cart.heldFor = 0; cart.frozen = TUNE.freeze;
-  jump(cart, hit.fromX, hit.fromY);          // pressed just after the wall: back to it, every way out starts there
+  jump(cart, hit.fromX, hit.fromY, hit.clock);          // pressed just after the wall: back to it, every way out starts there
   turnOut(cart, want);
 }
 function turnOut(cart, { tap, held }) {
@@ -471,20 +616,24 @@ function turnOut(cart, { tap, held }) {
   sendTo(cart, dir * TUNE.notch, Math.hypot(cart.vx, cart.vy));
   cart.frozen = TUNE.freeze;
 }
-// Moves the cart at once; its drawing follows within a few frames.
-function jump(cart, x, y) {
+// Moves the cart at once, and with it the clock of the movers; the drawing follows within a few frames.
+function jump(cart, x, y, clock) {
+  cart.lagClock += cart.clock - clock; cart.clock = clock;
   cart.lagX += cart.x - x; cart.lagY += cart.y - y;
   cart.x = x; cart.y = y;
 }
 // Seconds until the cart hits a wall, if that is soon: from here on, a press is for the bounce and no longer pivots.
 function wallSoon(cart, segs) {
   const every = Math.min(1 / 60, TUNE.hop / Math.hypot(cart.vx, cart.vy));
-  for (let t = 0; t <= TUNE.early; t += every) {
+  let soon = null;
+  for (let t = 0; soon === null && t <= TUNE.early; t += every) {
+    segs.move?.(cart.clock + t);
     const there = { ...cart, x: cart.x + cart.vx * t, y: cart.y + cart.vy * t };
-    if (segs.exit && onExit(segs.exit, there.x, there.y)) return null;
-    for (const s of segs) if (cart.vx * s.nx + cart.vy * s.ny < -40 && contact(there, s)) return t;
+    if (segs.exit && onExit(segs.exit, there.x, there.y)) break;
+    for (const s of segs) if (cart.vx * s.nx + cart.vy * s.ny < -40 && contact(there, s)) { soon = t; break; }
   }
-  return null;
+  segs.move?.(cart.clock);
+  return soon;
 }
 function face(cart, dir) { cart.aim = cart.a + wrap(dir * TUNE.notch - cart.a); }
 // What the eight directions do. A press sends the cart that way off a wall, or points it there otherwise.
@@ -499,7 +648,7 @@ function steer(cart, { tap, held }, segs, dt) {
     if (cart.frozen > 0) { cart.used = true; turnOut(cart, want); return null; }
     if (cart.late > 0) { boostBounce(cart, want); return cart.hit; }
     const soon = wallSoon(cart, segs);
-    if (soon !== null) { cart.tap = want; cart.used = true; jump(cart, cart.x + cart.vx * soon, cart.y + cart.vy * soon); return null; }
+    if (soon !== null) { cart.tap = want; cart.used = true; jump(cart, cart.x + cart.vx * soon, cart.y + cart.vy * soon, cart.clock + soon); return null; }
     if ((eighth(cart.aim) - (held ?? tap)) % 8 === 0) cart.pushing = held !== null; else face(cart, held ?? tap);
   } else if (held !== null) {
     cart.heldFor += dt;
@@ -515,13 +664,17 @@ function step(cart, input, segs) {
   const dt = TUNE.step;
   const events = [];
   cart.fromX = cart.x; cart.fromY = cart.y;
-  cart.lagX *= Math.exp(-TUNE.catchUp * dt); cart.lagY *= Math.exp(-TUNE.catchUp * dt);
+  cart.lagX *= Math.exp(-TUNE.catchUp * dt); cart.lagY *= Math.exp(-TUNE.catchUp * dt); cart.lagClock *= Math.exp(-TUNE.catchUp * dt);
+  segs.move?.(cart.clock);
   const late = steer(cart, input, segs, dt);
   if (late) events.push(late);
   cart.a += (cart.aim - cart.a) * (1 - Math.exp(-TUNE.spin * dt));
+  if (cart.frozen <= 0) cart.clock += dt;    // the pause of a bounce stops the movers too
+  segs.move?.(cart.clock);
   if (cart.frozen > 0) {
     cart.frozen -= dt;
     for (const s of segs) { const hit = contact(cart, s); if (hit) { cart.x += hit.nx * hit.depth; cart.y += hit.ny * hit.depth; } }   // room for the turning nose
+    if (segs.inside && !segs.inside(cart.x, cart.y)) { cart.x = cart.fromX; cart.y = cart.fromY; }      // never out of a narrow corner
     return events;
   }
   const ax = Math.cos(cart.aim), ay = Math.sin(cart.aim), rolling = Math.hypot(cart.vx, cart.vy);
@@ -554,7 +707,7 @@ function step(cart, input, segs) {
     }
   }
   // Squeezed through a wall between two corners: back where it was, and away from there
-  if (segs.inside && !segs.inside(cart.x, cart.y)) { cart.x = cart.fromX; cart.y = cart.fromY; cart.vx *= -0.5; cart.vy *= -0.5; }
+  if (segs.inside && !segs.inside(cart.x, cart.y)) { cart.x = cart.fromX; cart.y = cart.fromY; cart.vx *= -0.5; cart.vy *= -0.5; if (cart.late > 0) { cart.hit.fromX = cart.x; cart.hit.fromY = cart.y; } }
   return events;
 }
 </script>
@@ -589,6 +742,66 @@ const HEROIC = [
 ];
 const SONG = { bpm: 152, sections: [
   { bars: RIFF }, { bars: THEME }, { bars: THEME, doubled: true }, { bars: HEROIC, soaring: true },
+] };
+
+// One tune for every five floors. "Am" is a minor chord; `style` picks the band in playStep.
+const MAMBO = [
+  "Am | A4.1 -.1 C5.1 E5.2 -.1 A5.2 G5.1 E5.2 -.1 F5.2 E5.2",
+  "Dm | D5.1 -.1 F5.1 A5.2 -.1 D6.2 C6.1 A5.2 -.1 A#5.2 A5.2",
+  "E | G#5.1 -.1 B5.1 E6.2 -.1 D6.2 C6.1 B5.2 -.1 G#5.2 E5.2",
+  "Am | A5.3 E5.3 C5.2 A4.4 -.4",
+];
+const BRASS = [
+  "F | C6.2 C6.1 -.1 A5.2 C6.4 A5.2 F5.4",
+  "G | D6.2 D6.1 -.1 B5.2 D6.4 B5.2 G5.4",
+  "Am | E6.3 D6.3 C6.2 B5.3 A5.5",
+  "E | G#5.2 B5.2 E6.2 D6.2 B5.4 G#5.4",
+  "F | A5.3 C6.3 F6.2 E6.4 C6.4",
+  "G | B5.3 D6.3 G6.2 F6.4 D6.4",
+  "E | E6.2 E6.1 -.1 E6.2 D6.2 C6.2 B5.2 G#5.4",
+  "Am | A5.2 A5.1 -.1 E6.2 A5.2 -.8",
+];
+const LATIN_SONG = { bpm: 126, sections: [
+  { style: "latin", bars: MAMBO }, { style: "latin", bars: MAMBO, doubled: true }, { style: "latin", bars: BRASS, doubled: true },
+] };
+// The scale of the koto: E F A B C
+const KOTO = [
+  "E | E5.3 F5.1 E5.2 C5.2 B4.4 -.2 B4.2",
+  "A | A4.2 B4.2 C5.2 E5.2 F5.3 E5.1 C5.4",
+  "F | A5.3 B5.1 A5.2 F5.2 E5.4 C5.2 E5.2",
+  "E | B4.6 C5.1 B4.1 A4.2 F4.2 E4.4",
+];
+const MATSURI = [
+  "A | E6.4 C6.2 B5.2 A5.4 F5.2 A5.2",
+  "F | C6.3 B5.1 A5.2 F5.2 E5.2 F5.2 A5.4",
+  "E | B5.2 B5.1 B5.1 C6.2 B5.2 A5.2 F5.2 E5.4",
+  "E | E5.1 E5.1 F5.2 E5.1 E5.1 C5.2 B4.8",
+  "A | A5.2 E6.2 A5.2 E6.2 F6.3 E6.1 C6.4",
+  "F | F6.3 E6.1 C6.2 A5.2 C6.4 B5.2 A5.2",
+  "E | B5.3 C6.1 B5.2 A5.2 F5.2 A5.2 B5.4",
+  "E | E6.2 E6.2 -.2 E6.2 E6.1 E6.1 E6.1 E6.1 E6.4",
+];
+const JAPAN_SONG = { bpm: 144, sections: [
+  { style: "japan", bars: KOTO }, { style: "japan", bars: KOTO, doubled: true }, { style: "japan", bars: MATSURI, doubled: true },
+] };
+const SKANK = [
+  "Am | -.2 E5.2 G5.2 A5.4 G5.2 E5.4",
+  "G | -.2 D5.2 G5.2 B5.4 A5.2 G5.4",
+  "F | -.2 C5.2 F5.2 A5.4 G5.2 F5.4",
+  "Em | E5.6 G5.2 B5.2 A5.2 G5.4",
+];
+const SUNNY = [
+  "C | G5.3 G5.3 E5.2 C6.6 B5.2",
+  "G | B5.3 B5.3 G5.2 D6.8",
+  "Am | C6.3 B5.3 A5.2 E5.4 A5.4",
+  "F | A5.2 G5.2 F5.2 C5.2 F5.4 -.4",
+  "C | E6.3 D6.3 C6.2 G5.4 C6.4",
+  "G | D6.3 C6.3 B5.2 G5.8",
+  "F | A5.2 C6.2 F6.4 E6.2 C6.2 A5.4",
+  "G | B5.2 B5.2 D6.2 B5.2 G5.4 -.4",
+];
+const REGGAE_SONG = { bpm: 104, sections: [
+  { style: "reggae", bars: SKANK }, { style: "reggae", bars: SUNNY, doubled: true }, { style: "reggae", bars: SKANK, doubled: true },
 ] };
 
 const TITLE_SONG = { bpm: 176, sections: [
@@ -633,7 +846,8 @@ const pitchOf = (name) => 440 * 2 ** ((NOTES[name.slice(0, -1)] + 12 * (+name.sl
 function compileSong(song) {
   return song.sections.flatMap(({ bars, ...style }) => bars.flatMap((bar, b) => {
     const [chord, melody] = bar.split(" | ");
-    const steps = Array.from({ length: 16 }, (_, i) => ({ i, root: pitchOf(chord + "2"), ...style, opens: b === 0 && i === 0, fill: b === bars.length - 1 && i >= 8 }));
+    const minor = chord.endsWith("m"), root = pitchOf(chord.replace("m", "") + "2");
+    const steps = Array.from({ length: 16 }, (_, i) => ({ i, root, third: 2 ** ((minor ? 3 : 4) / 12), ...style, opens: b === 0 && i === 0, fill: b === bars.length - 1 && i >= 8 }));
     let at = 0;
     for (const token of melody.split(" ")) {
       const [name, length] = token.split(".");
@@ -651,7 +865,7 @@ const Sound = (() => {
   let ctx = null, out, smash, hiss, crunch, metal, muted = false, lastHit = -1, lastGood = 0;
   let rumble, rumbleGain, whirr, whirrGain, grit, gritGain, wobble, wobbleGain;
   const MUSIC = 0.4, sixteenth = (song) => 60 / song.bpm / 4;
-  const songs = { title: TITLE_SONG, game: SONG, ending: ENDING_SONG, none: { bpm: 120, sections: [] } };
+  const songs = { title: TITLE_SONG, game: SONG, latin: LATIN_SONG, japan: JAPAN_SONG, reggae: REGGAE_SONG, ending: ENDING_SONG, none: { bpm: 120, sections: [] } };
   for (const song of Object.values(songs)) song.steps = compileSong(song);
   let song = matchMedia("(prefers-reduced-motion: reduce)").matches ? songs.title : songs.none, lift = null, gust = null, music, thin, musicOn = true, position = 0, nextAt = 0;
 
@@ -756,8 +970,64 @@ const Sound = (() => {
     e.gain.exponentialRampToValueAtTime(volume * 0.55, t + length * 0.85); e.gain.linearRampToValueAtTime(0, t + length);
     o.connect(e); e.connect(bus); o.start(t); o.stop(t + length);
   }
+  const kick = (t, volume = 0.9) => tone("triangle", t, 190, 42, 0.13, volume, music);
+  const snare = (t, volume = 0.42) => { burst(crunch, t, "highpass", 1100, 700, 0.12, volume, 1, music); tone("triangle", t, 260, 130, 0.07, 0.4, music); };
+  const hat = (t, volume = 0.2, length = 0.035) => burst(hiss, t, "highpass", 7000, 7000, length, volume, 1, music);
+  // The bands of the other floors: one sixteenth each time, like playStep
+  const BANDS = {
+    // Clave 3-2, a bass that comes in early, the piano's montuno in octaves, congas and cowbell
+    latin(s, t, S) {
+      const { i, root, third } = s;
+      if (s.note) {
+        const { f, length } = s.note, held = length * S * 0.85;
+        note(thin, t, f, held, 0.3, length >= 4); note(thin, t + 3 * S, f, held, 0.06);
+        if (s.doubled) note("square", t, f / 2, held, 0.1);
+      }
+      if ([0, 3, 6, 8, 11, 14].includes(i)) note("square", t, root * { 0: 1, 3: 1.5, 6: 2, 8: 1, 11: 1.5, 14: 2 }[i], S * 1.8, 0.2);
+      if ([0, 2, 3, 5, 6, 8, 9, 11, 13, 14].includes(i)) { const f = root * [4, 4 * third, 6, 4 * third][i % 4]; note("square", t, f, S * 0.7, 0.055); note(thin, t, f * 2, S * 0.7, 0.045); }
+      if ([0, 3, 6, 10, 12].includes(i)) tone("square", t, 1900, 1850, 0.035, 0.13, music);                       // clave
+      if (i % 4 === 0) tone("square", t, 810, 790, 0.06, 0.09, music);                                           // cowbell
+      if ([2, 6, 7, 10, 14, 15].includes(i)) tone("triangle", t, i % 8 > 6 ? 300 : 410, i % 8 > 6 ? 170 : 300, 0.1, 0.5, music);   // congas
+      if ([0, 6, 8, 14].includes(i)) kick(t); if (i === 4 || i === 12 || (s.fill && i > 9)) snare(t, 0.34);
+      hat(t, i % 2 ? 0.07 : 0.16);
+      if (s.opens) hat(t, 0.4, 0.6);
+    },
+    // Plucked strings with a grace note, open fifths, big taiko
+    japan(s, t, S) {
+      const { i, root } = s;
+      if (s.note) {
+        const { f, length } = s.note, held = length * S * 0.95;
+        tone("square", t, f * 1.06, f, 0.03, 0.16, music); note(thin, t, f, held, 0.3, length >= 3); note("triangle", t + 2 * S, f * 2, S * 1.5, 0.08);
+        if (s.doubled) note("square", t, f / 2, held, 0.08);
+      }
+      if ([0, 3, 6, 8, 10, 14].includes(i)) note("square", t, i === 14 ? root * 2 : root, S * 1.3, 0.19);
+      if (i % 2 === 0) note(thin, t, root * [4, 6, 8, 6, 12, 8, 6, 8][i / 2], S * 0.6, 0.06);
+      if ([0, 6, 8].includes(i) || (s.fill && i % 2 === 0)) { tone("triangle", t, 140, 38, 0.24, 1, music); burst(crunch, t, "lowpass", 900, 200, 0.06, 0.35, 1, music); }
+      if ([3, 4, 11, 12, 14].includes(i)) tone("triangle", t, 330, 190, 0.07, 0.5, music);
+      if (i === 4 || i === 12) snare(t, 0.36); if (i % 4 === 2) tone("square", t, 1300, 1250, 0.025, 0.1, music);       // wood block
+      if (s.opens) { hat(t, 0.4, 0.9); tone("triangle", t, 98, 92, 1.2, 0.5, music); }                            // gong
+    },
+    // Chords on the off-beat, a heavy round bass, the drop on the third beat, echoes everywhere
+    reggae(s, t, S) {
+      const { i, root, third } = s;
+      if (s.note) {
+        const { f, length } = s.note, held = length * S * 0.9;
+        note(thin, t, f, held, 0.28, length >= 4); for (const [k, v] of [[3, 0.1], [6, 0.05]]) note(thin, t + k * S, f, held, v);
+        if (s.doubled) note("square", t, f / 2, held, 0.08);
+      }
+      const bass = { 0: 1, 3: 1, 4: third, 6: 1.5, 8: 2, 11: 1.5, 12: third, 14: 1 }[i];
+      if (bass) { note("triangle", t, root * bass, S * 1.7, 0.6); note("square", t, root * bass, S * 1.4, 0.13); }
+      if (i % 4 === 2) for (const m of [2, 2 * third, 3]) note("square", t, root * m, S * 0.75, 0.085);
+      else if (i % 4 === 3) note("square", t, root * 2, S * 0.6, 0.04);                                          // the organ's bubble
+      if (i % 4 === 0) kick(t, i === 8 ? 1 : 0.7); if (i === 8 || (s.fill && [11, 13, 14, 15].includes(i))) snare(t, 0.5);
+      if ([5, 13].includes(i)) tone("square", t, 620, 600, 0.03, 0.1, music);                                    // rim
+      hat(t, i % 4 === 2 ? 0.24 : i % 2 ? 0.05 : 0.12, i % 8 === 6 ? 0.12 : 0.035);
+      if (s.opens) hat(t, 0.4, 0.7);
+    },
+  };
   function playStep(s, t) {
     const { i, root } = s, S = sixteenth(song);
+    if (s.style) return BANDS[s.style](s, t, S);
     if (s.dusk) {
       if (s.note) {
         const { f, length } = s.note, held = length * S;
@@ -798,7 +1068,9 @@ const Sound = (() => {
       playStep(song.steps[position++ % song.steps.length], nextAt);
     }
   }
+  const FLOORS = ["game", "latin", "japan", "reggae"];     // another tune every five floors
   return {
+    floor(index) { const name = FLOORS[Math.floor(index / 5) % FLOORS.length]; if (song !== songs[name]) this.play(name); },
     // Browsers only allow sound from a key press or a finished tap: call it from both.
     unlock() {
       try { if (!ctx) build(); if (ctx.state !== "running") ctx.resume().catch(() => {}); } catch { ctx = null; }
@@ -932,6 +1204,30 @@ const ART = {
   soda: "....kk.... ....rr.... ...kwwk... ...knnk... ..knnnnk.. ..krrrrk.. ..kwwwwk.. ..krrrrk.. ..knnnnk.. ..kkkkkk..",
   crab: "kk......kk krk....krk kr.k..k.rk .krkkkkrk. ..krrrrk.. .krkrrkrk. krrrrrrrrk .krrddrrk. k.kkkkkk.k k.k....k.k",
   flower: "...kkkk... .kkppppkk. kppkyykppk kppkyykppk .kkppppkk. ...kkkk... ....gg.g.. ..g.ggg... ...ggg.... ....gg....",
+  icepop: "..kkkkkk.. .kpppwwpk. .kpppwwpk. .kppppppk. .kyyyyyyk. .kyyyyyyk. .kbbbbbbk. ..kkkkkk.. ....tn.... ....tn....",
+  pizza: "kkkkkkkkkk ktnnnnnntk kkyyyyyykk .kyrryyyk. .kyrryyyk. ..kyyrrk.. ..kyyrrk.. ...kyyk... ...kyyk... ....kk....",
+  juice: "......kk.. .....kr... ..kkkkkk.. ..koowwk.. ..kooook.. ..kwwwwk.. ..kwoowk.. ..kwwwwk.. ..kooook.. ..kkkkkk..",
+  pencil: ".......kk. ......kppk .....klppk ....kyllk. ...kyoyk.. ..kyoyk... .kyoyk.... kttyk..... kktk...... kkk.......",
+  book: ".kkkkkkkk. krrrrrrrdk krwwwwwrdk krrrrrrrdk krwwwwrrdk krrrrrrrdk krrrrrrrdk kwwwwwwwwk kllllllllk .kkkkkkkk.",
+  hammer: "..kkkkkk.. .kllllllkk .klwlllllk .kllllllkk ..kknnkk.. ...knnk... ...knnk... ...knnk... ...kook... ...kkkk...",
+  paint: "..kkkkkk.. .kllllllk. kbbbbbbbbk klbbblbblk kllbllbllk klllllbllk kllwwllllk kllwwllllk kllllllllk .kkkkkkkk.",
+  bulb: "...kkkk... ..kyyyyk.. .kywyyyyk. .kwyyyyyk. .kyyooyyk. .kyyooyyk. ..kyyyyk.. ...kllk... ...kllk... ....kk....",
+  lamp: "...kkkk... ..krrrrk.. ..krwrrk.. .krwrrrrk. .krrrrrrk. kkkkkkkkkk ....nn.... ....nn.... ...knnk... ..kkkkkk..",
+  ball: "...kkkk... .kkwwwwkk. .kwwkkwwk. kwwkkkkwwk kwwkkkkwwk kkwwkkwwkk kkwwwwwwkk .kwwwwwwk. .kkkwwkkk. ...kkkk...",
+  shoe: ".......... kkkk...... kbbbk..... kbbwbk.... kbbbwbkk.. kbwbbbbbkk kbbwbbbbbk kwwwwwwwwk kkkkkkkkkk ..........",
+  medal: "kbbk..kbbk .kbbkkbbk. ..kbbbbk.. ...kkkk... ..kyyyyk.. .kyywwyyk. .kywyyyyk. .kyyyyyok. ..kyyook.. ...kkkk...",
+  gamepad: ".......... ..kk..kk.. .kbbkkbbk. kbwbbbbrbk kwwwbbrbyk kbwbbbbgbk kbbbkkbbbk kbbk..kbbk .kk....kk. ..........",
+  robot: "....rk.... ....kk.... .kkkkkkkk. .kllllllk. .klbllblk. .kllllllk. .klkkkklk. .kkkkkkkk. ..klllk... ..kk.kk...",
+  shirt: ".kkk..kkk. krrrkkrrrk krrrrrrrrk kkrwwwwrkk .krrrrrrk. .krwwwwrk. .krrrrrrk. .krwwwwrk. .krrrrrrk. .kkkkkkkk.",
+  sock: "...kkkkkk. ...kwwwwk. ...krrrrk. ...kwwwwk. ...krrrrk. ..kkwwwwk. .kwwwwwwk. krrwwwwrk. krrwwwkk.. .kkkkk....",
+  hat: "...kkkk... ..knnnnk.. ..knwnnk.. ..knnnnk.. ..kddddk.. ..kddddk.. kkkkkkkkkk knnnnnnnnk .kkkkkkkk. ..........",
+  parcel: ".kkkkkkkk. ktttyytttk ktttyytttk kkkkkkkkkk koooyyoook koooyyoook koooooowok kooooowwok kooooooook kkkkkkkkkk",
+  key: "..kkkk.... .kyyyyk... kyykkyyk.. kyk..kyk.. kyykkyyk.. .kyyyykk.. ..kkkyyyk. .....kyyyk ....kyykyk .....kk.k.",
+  battery: "...kkkk... ..kkllkk.. ..kooook.. ..kooook.. ..kkkkkk.. ..kkywkk.. ..kywkkk.. ..kkywkk.. ..kkwkkk.. ..kkkkkk..",
+  gift: ".kkk..kkk. krrwkkwrrk .krrrrrrk. kkkkkkkkkk kggrrrrggk kkkkkkkkkk kggrrrrggk kggrrrrggk kggrrrrggk kkkkkkkkkk",
+  star: "....kk.... ...kyyk... ...kyyk... kkkywyykkk kyywyyyyyk .kyyyyyyk. ..kyyyyk.. .kyyyyyok. .kyokkoyk. .kkk..kkk.",
+  balloon: "...kkkk... ..krrrrk.. .krwrrrrk. .krwrrrrk. .krrrrrdk. ..krrrdk.. ...krdk... ....kk.... .....w.... ....w.....",
+  cake: "....r..... ....y..... ....w..... .kkkkkkkk. kwwwwwwwwk kpwppwpwpk kppppppppk kyyyyyyyyk kppppppppk .kkkkkkkk.",
   cactus: "....kk.... ...kgwk... kk.kggk... kgkkggk.kk kggkgwkkgk .kkgggkggk ...kggggk. ..kkkkkkk. ..koooook. ...kkkkk..",
 };
 const pixels = (kind, each) => ART[kind].split(" ").forEach((row, j) => [...row].forEach((p, i) => { if (p !== ".") each(PAINT[p], i, j); }));
@@ -939,6 +1235,7 @@ const pixels = (kind, each) => ART[kind].split(" ").forEach((row, j) => [...row]
 // ---------- Title screen: 8-bit scene made of plain rectangles on a small canvas. No DOM. ----------
 const TITLE = { pan: 4, slam: 4.2, ready: 4.6, leap: 0.8, shut: 1.05, open: 1.4 };   // seconds; the last three count from START
 const ENDING = { shots: [{ at: 0, zoom: 1 }, { at: 5, zoom: 0.62 }, { at: 10, zoom: 2.4 }], fin: 15, done: 17.5, glint: 0.7, glintEvery: 0.25 };   // seconds; cuts fall on the bars of the music
+const glintAt = (k, count) => ENDING.glint + k * Math.min(ENDING.glintEvery, 3.6 / count);     // however many, all within the shot
 const Title = (() => {
   const SKY = ["#05061a", "#0a0b2a", "#141040", "#241452", "#3d1a63", "#5f2168", "#8a2c62", "#b8434f"];
   const CHROME = ["#ffffff", "#d8f4ff", "#9fe0ff", "#4fb4f5", "#1f6fd0", "#8fd6ff", "#e6fbff"];
@@ -981,8 +1278,8 @@ const Title = (() => {
       button: { x: Math.round(w / 2 - 36), y: Math.round(roof + (h - roof) * 0.5 - 9), w: 72, h: 21 } };
   }
 
-  // Where souvenir number k lies in the cart, seen from the side: a first row in the basket, a second heaped on it
-  const heap = (k) => k < 5 ? [6 + k * 5.8, 1 - (k % 2)] : k < 10 ? [8 + (k - 5) * 5.4, -6 - ((k + 1) % 2)] : [8 + (k - 10) * 4.6, -13 - (k % 2)];
+  // Where souvenir number k lies in the cart, seen from the side: a first row in the basket, the others heaped on it
+  const heap = (k) => k < 5 ? [6 + k * 5.8, 1 - (k % 2)] : k < 10 ? [8 + (k - 5) * 5.4, -6 - ((k + 1) % 2)] : [7 + (k - 10) % 7 * 4.2 + Math.floor((k - 10) / 7) % 2 * 2, -13 - Math.floor((k - 10) / 7) * 5 - (k % 2)];
   function cart(x, y, t, wind, souvenirs = null) {
     // Scarf tied to the handle, torn by the wind
     for (let i = 0; i < 30; i++) {
@@ -1141,7 +1438,7 @@ const Title = (() => {
     for (let r = 0; roof + 12 + r * 12 < h; r++) for (let k = 0; k < cols; k++) rect(hash(k, r + 40) > 0.6 + day * 0.4 ? "#ffcf5e" : blend("#17183d", "#4b3866", day), wx + k * 11, roof + 12 + r * 12, 6, 7);
     rect(blend("#3b3f86", "#8a6a94", day), bx - 5, roof, bw + 10, 6); rect(blend("#a9b8ff", "#ffe6bd", day), bx - 5, roof, bw + 10, 1); rect("#14153a", bx - 5, roof + 6, bw + 10, 2);
     if (close) souvenirs.forEach((_, k) => {    // each souvenir shines in turn
-      const s = since - ENDING.glint - k * ENDING.glintEvery; if (s < 0 || s > 0.42) return;
+      const s = since - glintAt(k, souvenirs.length); if (s < 0 || s > 0.42) return;
       const [a, b] = heap(k), x = cx + a + 7, y = cy + b + 1, r = Math.round(4 * Math.sin(s / 0.42 * Math.PI));
       rect("#ffffff", x - r, y, r * 2 + 1, 1); rect("#ffffff", x, y - r, 1, r * 2 + 1);
     });
@@ -1196,6 +1493,7 @@ function load(i) {
   box = { x: Math.min(...xs), y: Math.min(...ys) };
   box.w = Math.max(...xs) - box.x; box.h = Math.max(...ys) - box.y;
   reset(); resize(); arriving = ARRIVE;
+  if (!titled()) Sound.floor(i);
 }
 function reset() {
   cart = newCart(level); prev = { ...cart }; items = [...level.items]; picked = []; arriving = 0; taps = []; snap = true;
@@ -1258,7 +1556,7 @@ function endingFrame(dt) {
   $("leave").classList.toggle("on", finale >= ENDING.done);
   // Told by sound too: the wheels on the roof until they stop, then a chime for each souvenir
   Sound.move(finale > 2.5 && finale < 4.7 ? 150 * (1 - (finale - 2.5) / 2.2) : 0);
-  load.forEach((_, k) => { const at = ENDING.shots[1].at + ENDING.glint + k * ENDING.glintEvery; if (was < at && finale >= at) Sound.chime(k); });
+  load.forEach((_, k) => { const at = ENDING.shots[1].at + glintAt(k, load.length); if (was < at && finale >= at) Sound.chime(k); });
   Title.ending(tg, tc.width, tc.height, { t: finale, souvenirs: load });
 }
 // A press moves on to the next shot, then to the way home
@@ -1317,7 +1615,7 @@ function titleFrame(dt) {
   if (title.t >= TITLE.ready) $("start").classList.add("ready");
   if (title.go !== null) {
     const was = title.go; title.go += dt;
-    if (was < TITLE.shut && title.go >= TITLE.shut) Sound.play("game");
+    if (was < TITLE.shut && title.go >= TITLE.shut) Sound.floor(index);
     if (title.go >= TITLE.open) { root.classList.remove("titled"); resize(); return false; }
   }
   Title.draw(tg, tc.width, tc.height, { t: title.t, go: title.go, calm, hot: $("start").matches(":hover, :active") });
@@ -1526,6 +1824,7 @@ function drawStill(c) {
     const { x, y, dir } = level.exit, end = [x - Math.cos(dir * TUNE.notch) * 40, y - Math.sin(dir * TUNE.notch) * 40];
     c.beginPath(); [...level.path.slice(0, -1), end].forEach(([px, py], i) => i ? c.lineTo(px, py) : c.moveTo(px, py)); c.stroke(); c.setLineDash([]);
   }
+  drawRails(c);
   floorArrow(c, level.entry, 148, "#17323a"); floorArrow(c, level.exit, -92, "#17323a");
 }
 // The street side: panes of glass instead of products
@@ -1607,6 +1906,62 @@ function drawOthers() {
   }
 }
 
+// --- What moves: yellow and black edges say so, whatever it is. Only what is on the floor shows: a drawer slides under its shelf.
+function drawRails(c) {                      // painted on the floor: where each one goes
+  for (const m of level.movers ?? []) {
+    if (m.kind === "drawer" || m.kind === "gate") continue;
+    const [x, y, w, h] = m.box, [dx, dy] = m.by, cx = x + w / 2, cy = y + h / 2;
+    c.strokeStyle = "#17323a33"; c.lineWidth = 6; c.lineCap = "round"; c.setLineDash([14, 14]);
+    c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + dx, cy + dy); c.stroke(); c.setLineDash([]);
+    c.fillStyle = "#17323a33"; for (const k of [0, 1]) { c.beginPath(); c.arc(cx + dx * k, cy + dy * k, 11, 0, 7); c.fill(); }
+  }
+}
+let onFloor = null;
+function drawMovers(clock) {
+  if (!level.movers) return;
+  if (onFloor?.level !== level) {
+    const p = new Path2D(); onFloor = { level, p };
+    for (const poly of [level.walls, ...(level.shelves ?? []).map(outline)]) { poly.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); }
+  }
+  g.save(); g.clip(onFloor.p, "evenodd");
+  for (const m of level.movers) {
+    const [x, y, w, h] = moverBox(m, clock);
+    shade(g, x, y, w, h); block(g, "#f2b01e", x, y, w, h, 6);
+    g.strokeStyle = "#2b3438"; g.lineWidth = 9; g.lineCap = "butt"; g.setLineDash([12, 12]); g.strokeRect(x + 4.5, y + 4.5, w - 9, h - 9); g.setLineDash([]);
+    MOVERS[m.kind](x + 9, y + 9, w - 18, h - 18);
+  }
+  g.restore();
+}
+const MOVERS = {
+  pallet(x, y, w, h) {
+    block(g, "#7a4e2c", x, y, w, h, 2);
+    carton(g, x + 3, y + 3, w / 2 - 4, h - 6); carton(g, x + w / 2 + 1, y + 3, w / 2 - 4, h / 2 - 4); carton(g, x + w / 2 + 1, y + h / 2 + 1, w / 2 - 4, h / 2 - 4);
+  },
+  gate(x, y, w, h) {
+    block(g, "#5d6b72", x, y, w, h, 3); g.fillStyle = "#9fd3e4";
+    for (let j = 6; j < h - 10; j += 62) g.fillRect(x + 6, y + j, w - 12, Math.min(54, h - 6 - j));
+  },
+  // The floor-washing machine, its brushes turning
+  cleaner(x, y, w, h) {
+    const cx = x + w / 2, cy = y + h / 2, a = calm ? 0 : last / 160;
+    block(g, "#dfe6e8", x, y, w, h, 6); block(g, "#3f8fc4", x + 6, y + 6, w - 12, h - 12, 6);
+    g.strokeStyle = "#ffffff"; g.lineWidth = 6; g.lineCap = "round"; g.beginPath();
+    for (let k = 0; k < 3; k++) { const dx = Math.cos(a + k * Math.PI / 3) * w * 0.27, dy = Math.sin(a + k * Math.PI / 3) * h * 0.27; g.moveTo(cx - dx, cy - dy); g.lineTo(cx + dx, cy + dy); }
+    g.stroke(); block(g, "#17323a", cx - 7, cy - 7, 14, 14, 7);
+  },
+  drawer(x, y, w, h) {
+    block(g, level.theme.shelf, x, y, w, h, 3); const { colors } = level.theme, tall = h > w;
+    const n = 4, size = (tall ? h : w) / n;
+    for (let k = 0; k < n; k++) { g.fillStyle = colors[k]; if (tall) g.fillRect(x + 5, y + k * size + 3, w - 10, size - 6); else g.fillRect(x + k * size + 3, y + 5, size - 6, h - 10); }
+  },
+  robot(x, y, w, h) {
+    block(g, "#eef3f5", x, y, w, h, 10); block(g, "#17323a", x + 7, y + 13, w - 14, h - 32, 8);
+    const blink = !calm && last % 3000 < 140 ? 2 : 12; g.fillStyle = "#3ddc84";
+    for (const side of [-1, 1]) g.fillRect(x + w / 2 + side * 12 - 5, y + h / 2 - 3 - blink / 2, 10, blink);
+    block(g, "#e2382d", x + w / 2 - 5, y + h - 14, 10, 8, 3);
+  },
+};
+
 // --- Escalators, drawn along the way they run: x goes through the wall, y across the steps
 function along(c, { x, y, dir }, paint) { c.save(); c.translate(x, y); c.rotate(dir * TUNE.notch); paint(); c.restore(); }
 function floorArrow(c, escalator, at, color) {
@@ -1676,10 +2031,23 @@ function lookAhead(x, y, dx, dy) {
   let hit = null;
   for (const s of segs) {
     const into = dx * s.nx + dy * s.ny;
-    if (into > -0.02) continue;
+    if (into > -0.02 || s.mover) continue;
     const t = -((x - s.x) * s.nx + (y - s.y) * s.ny) / into, along = (x + dx * t - s.x) * s.tx + (y + dy * t - s.y) * s.ty;
     if (t > 0 && along >= 0 && along <= s.len && (!hit || t < hit.t)) hit = { t, along, s, reach: Math.max(0, t - 30 / Math.max(0.3, -into)) };
   }
+  return level.movers ? meetMover(x, y, dx, dy, hit) : hit;
+}
+// The same with what moves: where it will be when the cart gets there.
+function meetMover(x, y, dx, dy, hit) {
+  const speed = Math.max(60, Math.hypot(cart.vx, cart.vy)), moving = segs.filter((s) => s.mover), far = hit ? hit.reach : 2000;
+  for (let d = 0; d < far; d += 10) {
+    segs.move(cart.clock + d / speed);
+    const there = { a: cart.a, x: x + dx * d, y: y + dy * d }, s = moving.find((s) => dx * s.nx + dy * s.ny < -0.02 && contact(there, s));
+    if (!s) continue;
+    const touch = contact(there, s), along = Math.max(0, Math.min(s.len, (touch.x - s.x) * s.tx + (touch.y - s.y) * s.ty));
+    hit = { t: d, along, s: { ...s }, reach: d }; break;
+  }
+  segs.move(cart.clock);
   return hit;
 }
 // Every way out of a bounce a press could choose, as short marks around it; `green`: the one that stands out.
@@ -1704,6 +2072,10 @@ function drawRoute(x, y) {
   g.strokeStyle = "#17323a55"; g.lineWidth = 5; g.lineCap = "round"; g.setLineDash([2, 14]);
   g.beginPath(); g.moveTo(x + dx * 45, y + dy * 45); g.lineTo(x + dx * Math.max(45, hit.reach), y + dy * Math.max(45, hit.reach)); g.stroke(); g.setLineDash([]);
   if (!moving) return;
+  if (hit.s.mover && hit.s.mover.kind !== "gate" && hit.s.mover.kind !== "drawer") {                         // its outline, where they will meet
+    const [mx, my, mw, mh] = moverBox(hit.s.mover, cart.clock + hit.reach / speed);
+    g.strokeStyle = "#17323a88"; g.lineWidth = 4; g.setLineDash([10, 10]); g.strokeRect(mx, my, mw, mh); g.setLineDash([]);
+  }
   const { s, along } = hit, now = wallSoon(cart, segs) !== null ? 1 : 0, half = now ? 95 : 60;
   const from = Math.max(0, along - half), to = Math.min(s.len, along + half);
   g.strokeStyle = boostColor(now); g.lineWidth = now ? 16 : 9;
@@ -1761,8 +2133,8 @@ function drawCart(x, y, a, load = [], handle = "#e2382d") {
   for (let j = -9; j <= 9; j += 9) { g.moveTo(-23, j); g.lineTo(31, j * 0.8); }
   g.strokeStyle = "#5c6970aa"; g.lineWidth = 1.2; g.stroke(); g.restore();
   basket(); g.strokeStyle = "#4d5a60"; g.lineWidth = 3; g.lineJoin = "round"; g.stroke();
-  load.forEach((kind, k) => {
-    const [px, py] = PLACES[k % PLACES.length];
+  load.slice(-PLACES.length).forEach((kind, k) => {     // the last ones hide the others
+    const [px, py] = PLACES[k];
     sprite(g, kind, px, py, 19);
   });
   // Handle
@@ -1805,7 +2177,7 @@ function draw(t, dt) {
   } else cam.x = cam.y = 0;
   g.drawImage(still, (cam.x - spare.x) * dpr, (cam.y - spare.y) * dpr + slide);
   world(g);
-  drawOthers();
+  drawOthers(); drawMovers(mix("clock") + mix("lagClock"));
   if (level.entry.door) drawDoor(level.entry, doorOpen()); else drawEscalator(level.entry, false, last / 1000);
   drawEscalator(level.exit, true, last / 1000);
   g.lineWidth = 4; g.lineCap = "butt";

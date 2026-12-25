@@ -2,7 +2,7 @@ const fs = require("fs"), assert = require("assert");
 const html = fs.readFileSync(__dirname + "/index.html", "utf8");
 const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 new Function(scripts.join("\n")); // syntax
-const S = new Function(scripts[0] + ";return {TUNE,LEVELS,segmentsOf,newCart,step,bounce}")();
+const S = new Function(scripts[0] + ";return {TUNE,LEVELS,segmentsOf,newCart,step,bounce,moverBox}")();
 const L = S.LEVELS[2], segs = S.segmentsOf(L), sp = (c) => Math.hypot(c.vx, c.vy);
 // bounce on the top wall (normal 0,1)
 const hit = { nx: 0, ny: 1, x: 0, y: 0 }, deg = (c) => Math.atan2(c.vy, c.vx) * 180 / Math.PI;
@@ -21,7 +21,17 @@ for (let d = 0; d < 8; d++) for (const [off, side] of [[3, 1], [-3, -1]]) {
   for (let i = 0; i < 240; i++) { S.step(c, { tap: i ? null : to, held: to }, []); const now = side * (c.vy * Math.cos(a) - c.vx * Math.sin(a)); assert(now >= across - 1e-9 && ahead() < before); across = now; before = ahead(); }
   assert(across > 100 && ahead() < 0); }
 // far faster than any chain of boosts: walls still hold
-for (const n of [0, 2, 3, 5, 6, 7]) { const w = S.segmentsOf(S.LEVELS[n]); for (let d = 0; d < 32; d++) { const c = S.newCart(S.LEVELS[n]); c.vx = 9000 * Math.cos(d * Math.PI / 16); c.vy = 9000 * Math.sin(d * Math.PI / 16); for (let i = 0; i < 600; i++) { S.step(c, none, w); assert(w.inside(c.x, c.y)); } } }
+for (const n of S.LEVELS.keys()) { const w = S.segmentsOf(S.LEVELS[n]); for (let d = 0; d < 32; d++) { const c = S.newCart(S.LEVELS[n]); c.vx = 9000 * Math.cos(d * Math.PI / 16); c.vy = 9000 * Math.sin(d * Math.PI / 16); for (let i = 0; i < 600; i++) { S.step(c, none, w); assert(w.inside(c.x, c.y)); } } }
+// movers: never closer than 90 to a wall they move towards; same place at the same moment; still during the pause of a bounce
+S.LEVELS.forEach((level, n) => { const still = S.segmentsOf({ ...level, movers: [] }); for (const m of level.movers ?? []) for (let q = 0; q < 1; q += .02) {
+  const [x, y, w, h] = S.moverBox(m, q * m.period), across = m.by[0] !== 0;
+  for (const s of [1, -1]) for (let a = 2; a < (across ? h : w); a += 6) for (let d = 1, inside = null; d < 90; d += 8) {
+    const px = across ? (s > 0 ? x + w + d : x - d) : x + a, py = across ? y + a : (s > 0 ? y + h + d : y - d), free = still.inside(px, py);
+    if (inside === null) { inside = free; if (!free) break; } else assert(free, `floor ${n + 1}: ${m.kind} too close to a wall`);
+  } } });
+{ const level = { walls: [[0, 0], [600, 0], [600, 600], [0, 600]], movers: [{ kind: "pallet", box: [400, 200, 80, 200], by: [0, 100], period: 4 }] }, w = S.segmentsOf(level), c = { ...S.newCart({ start: { x: 200, y: 330, a: 0 } }), vx: 500 };
+  let e = []; for (let i = 0; i < 100 && !e.length; i++) e = S.step(c, none, w); assert(e.length && c.vx < 0 && Math.abs(c.x - 367) < 8);
+  S.step(c, { tap: 6, held: 6 }, w); const at = c.clock; assert(c.frozen > 0 && e[0].boosted); S.step(c, none, w); near(c.clock, at); near(sp(c), e[0].speed + S.TUNE.boost, 1e-6); }
 // turning without a wall is slower than pushing straight
 { const gain = (vx, vy) => { const c = cart(vx, vy); for (let i = 0; i < 60; i++) S.step(c, { tap: i ? null : 0, held: 0 }, []); return c.vx - vx; }; const slow = gain(0, 400), turn = S.TUNE.turn; S.TUNE.turn = 1; assert(slow < 0.9 * gain(0, 400)); S.TUNE.turn = turn; }
 // eight directions: a press points the cart there at once
@@ -51,6 +61,9 @@ let c = S.newCart(L), ev = [], t = 0;
 let k = 0; while (!ev.length && t < 5) { ev = S.step(c, { tap: k++ ? null : 6, held: c.y >= 420 ? 6 : null }, segs); t += S.TUNE.step; }
 console.log("first bounce", t.toFixed(2) + "s", ev[0], "speed", sp(c).toFixed(0));
 assert(c.vx < -100 && Math.abs(c.vy) < 60);
+// random play among the movers: never through anything, never stuck for good
+S.LEVELS.forEach((level, n) => { if (!level.movers) return; const w = S.segmentsOf(level); for (let r = 0; r < 12; r++) { const c = S.newCart(level); let inp = {};
+  for (let i = 0; i < 3000; i++) { if (i % 30 === 0) { const d = Math.random() * 8 | 0; inp = { tap: d, held: Math.random() < .7 ? d : null }; } S.step(c, inp, w); inp.tap = null; assert(w.inside(c.x, c.y), "through on floor " + (n + 1)); } } });
 // random play never leaves the floor or explodes
 let max = 0, n = 0;
 for (let r = 0; r < 200; r++) {
@@ -102,5 +115,7 @@ Snd.play("none"); voices = 0; timer(); assert(voices === 0); Snd.start().then(()
 let total = 0, peak = 0;
 const loopS = song.length * 60 / 152 / 4;
 for (let k = 0; k < loopS / 0.04; k++) { voices = 0; timer(); total += voices; peak = Math.max(peak, voices); actx.currentTime += 0.04; }
+// another tune every five floors, each a full band
+for (const [floor, name] of [[5, "latin"], [10, "japan"], [15, "reggae"]]) { Snd.floor(floor); let sum = 0; for (let k = 0; k < 500; k++) { voices = 0; timer(); sum += voices; actx.currentTime += .04; } console.log(name, "voices/s", sum / 20); assert(sum / 20 > 20 && sum / 20 < 90); }
 Snd.music(false); voices = 0; timer(); assert(voices === 0);
 console.log("music ok:", song.length / 16, "bars,", loopS.toFixed(1) + "s loop,", (total / loopS).toFixed(0), "voices/s");
